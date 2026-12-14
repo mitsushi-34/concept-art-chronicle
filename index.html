@@ -29,6 +29,9 @@
   .chip{border:1px solid var(--line);background:none;border-radius:999px;padding:5px 11px;font-size:12px;display:flex;align-items:center;gap:6px}
   .chip i{width:9px;height:9px;border-radius:50%;display:inline-block}
   .chip.off{opacity:.35}
+  .chip.on{background:var(--accent);color:#1a1205;border-color:var(--accent);font-weight:700}
+  .side{position:absolute;left:8px;font-size:11px;color:var(--muted);background:rgba(15,17,21,.8);padding:2px 6px;border-radius:4px;pointer-events:none;z-index:4}
+  #tl.tall{overflow-y:auto}
   .search{margin-left:auto;position:relative}
   .search input{background:var(--bg);border:1px solid var(--line);border-radius:999px;color:var(--text);padding:7px 14px;width:240px;font:inherit;font-size:13px}
   .search ul{position:absolute;right:0;top:38px;width:320px;max-height:320px;overflow:auto;list-style:none;margin:0;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:10px;display:none}
@@ -77,8 +80,8 @@
   .ico.artist{background:linear-gradient(135deg,#c6bcff,var(--artist))}
   .ico.artist::after{display:none}
   .span{position:absolute;height:3px;border-radius:3px;background:rgba(155,140,240,.45);pointer-events:none;z-index:2}
-  .hint{position:absolute;left:20px;bottom:16px;font-size:12px;color:var(--muted);background:rgba(22,26,33,.85);border:1px solid var(--line);padding:8px 12px;border-radius:8px;pointer-events:none;z-index:4}
-  .zoomui{position:absolute;right:16px;bottom:16px;display:flex;flex-direction:column;gap:6px;z-index:4}
+  .hint{position:fixed;left:20px;bottom:16px;font-size:12px;color:var(--muted);background:rgba(22,26,33,.85);border:1px solid var(--line);padding:8px 12px;border-radius:8px;pointer-events:none;z-index:4}
+  .zoomui{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:6px;z-index:4}
   .zoomui button{width:36px;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--panel);font-size:18px}
 
   /* ---------- list page ---------- */
@@ -190,6 +193,7 @@
     <button class="chip" data-t="film"><i style="background:var(--film)"></i>映画</button>
     <button class="chip" data-t="game"><i style="background:var(--game)"></i>ゲーム</button>
     <button class="chip" data-t="anime"><i style="background:var(--anime)"></i>アニメ</button>
+    <button class="chip" id="allbtn" title="ズームに関係なく、すべての作品名を表示します">全作品を表示</button>
   </div>
   <div class="search">
     <input id="q" placeholder="作品名・アーティスト名で検索" autocomplete="off">
@@ -207,7 +211,7 @@
 <aside id="tree"></aside>
 <section id="page"></section>
 
-<script src="data.js?v=4"></script>
+<script src="data.js?v=5"></script>
 <script>
 (() => {
 const D = window.CA_DATA;
@@ -231,7 +235,7 @@ const ARTISTS = Object.values(A).filter(a => a.works.length);
 
 // ---------- state ----------
 const MIN = 1915, MAX = 2030;
-const st = { mode:"works", types:new Set(["film","game","anime"]), ppy:10, left:MIN, sel:null, selKind:null, page:null };
+const st = { mode:"works", types:new Set(["film","game","anime"]), ppy:10, left:MIN, sel:null, selKind:null, page:null, all:false };
 const tl = document.getElementById("tl"), layer = document.getElementById("layer");
 const W_ = () => tl.clientWidth, H_ = () => tl.clientHeight;
 const x2y = x => st.left + x / st.ppy, y2x = y => (y - st.left) * st.ppy;
@@ -286,8 +290,53 @@ const yearsOf = a => a.born ? `${a.born}${a.died ? "–"+a.died : "–"}` : "";
 let raf = 0;
 function draw(){ cancelAnimationFrame(raf); raf = requestAnimationFrame(render); }
 function render(){
-  const w = W_(), h = H_(), axisY = Math.round(h * 0.56);
-  const ppy = st.ppy, out = [];
+  const w = W_(), h = H_(), ppy = st.ppy, out = [];
+  // ---- 作品／アーティストの配置を先に決める ----
+  // 引きで見るときは文字を半分にし、表示する作品数を増やす
+  const sc = ppy >= 30 ? 1 : ppy >= 14 ? 0.75 : 0.5;
+  layer.className = sc === 1 ? "" : sc === 0.75 ? "s75" : "s50";
+  const lim = st.all ? 3 : sc === 0.5 ? 2 : 3;
+  const laneH = 42 * sc, BOTTOM = 110;
+  // 通常は画面に収まる段数まで。全作品表示のときは段数を制限しない
+  const maxUp = st.all ? 1e9 : Math.max(1, Math.floor((h * 0.5 - 60) / laneH));
+  const maxDn = st.all ? 1e9 : Math.max(1, Math.floor((h * 0.5 - BOTTOM) / laneH));
+  const rel = related();
+  // 上段：映画・アニメ ／ 下段：ゲーム
+  const sideOf = it => it.kind === "work" ? (it.o.type === "game" ? 1 : -1)
+    : (it.o.works.filter(x => x.w.type === "game").length * 2 > it.o.works.length ? 1 : -1);
+  let items;
+  if (st.mode === "works"){
+    items = W.filter(o => st.types.has(o.type)).map(o => ({ o, kind:"work", x:y2x(o.year+.5), lab:o.ja, imp:o.imp, wd: (46 + textW(o.ja) + textW(String(o.year)) + 16) * sc }));
+  } else {
+    items = ARTISTS.filter(a => a.works.some(x => st.types.has(x.w.type))).map(a => ({ o:a, kind:"artist", x:y2x(a.from+.5), x2:y2x(a.to+.5), lab:a.ja, imp:Math.max(1,a.imp), wd: (40 + textW(a.ja) * 0.86 + textW(a.from===a.to? String(a.from) : a.from+"–"+a.to) + 18) * sc }));
+  }
+  const dots = [], placed = [];
+  const shown = [];
+  for (const it of items){
+    if (it.x < -400 || it.x > w + 40) continue;
+    it.side = sideOf(it);
+    if (it.imp > lim && st.sel !== it.o && !rel.has(it.o)) { dots.push(it); continue; }
+    shown.push(it);
+  }
+  // 重要な作品から先に、上下それぞれのレーンへ詰める（重なり回避）
+  shown.sort((a,b) => a.imp - b.imp || a.x - b.x);
+  const lanes = { "-1": [], "1": [] };
+  for (const it of shown){
+    const startX = it.x - 15 * sc;
+    const endX = Math.max(startX + it.wd, it.kind === "artist" ? it.x2 + 6 : 0);
+    const L = lanes[it.side], max = it.side < 0 ? maxUp : maxDn;
+    let i = L.findIndex(l => l.every(([a,b]) => endX + 8*sc < a || startX > b + 8*sc));
+    if (i < 0){ if (L.length >= max){ dots.push(it); continue; } L.push([]); i = L.length - 1; }
+    L[i].push([startX, endX]);
+    placed.push({ it, i, startX });
+  }
+  const upN = lanes["-1"].length, dnN = lanes["1"].length;
+  // 軸の位置と全体の高さ
+  const axisY = st.all ? Math.max(Math.round(h * 0.5), Math.round(70 + 44*sc + upN * laneH)) : Math.round(h * 0.5);
+  const fullH = st.all ? Math.max(h, axisY + 30*sc + dnN * laneH + BOTTOM) : h;
+  layer.style.height = fullH + "px";
+  tl.classList.toggle("tall", fullH > h);
+
   // eras
   for (const e of D.eras){
     const x = y2x(e.from), x2 = y2x(e.to+1);
@@ -296,6 +345,7 @@ function render(){
     out.push(`<div class="era" style="left:${x}px;width:${x2-x}px">${vis > textW(e.label) + 24 ? `<span style="left:${Math.max(10,-x+10)}px">${esc(e.label)}</span>` : ""}</div>`);
   }
   out.push(`<div class="axis" style="top:${axisY}px;right:auto;width:${Math.max(0, y2x(MAX))}px"></div>`);
+  out.push(`<div class="side up" style="top:${axisY - 26}px">▲ 映画・アニメ</div><div class="side dn" style="top:${axisY + 30}px">▼ ゲーム</div>`);
   // ticks
   const step = ppy > 60 ? 1 : ppy > 24 ? 5 : ppy > 9 ? 10 : 20;
   const major = step === 1 ? 10 : step === 5 ? 10 : 50;
@@ -308,7 +358,7 @@ function render(){
     const x = y2x(ev.year + .5); if (x < -20 || x > w+20) continue;
     out.push(`<div class="event" style="left:${x}px;top:${axisY+1}px" title="${ev.year}：${esc(ev.label)}"></div>`);
   }
-  // 出来事ラベルは画面下の帯に2段で並べる
+  // 出来事ラベルは下の帯に2段で並べる
   if (ppy > 14){
     const rows = [-1e9, -1e9];
     for (const ev of D.events){
@@ -316,40 +366,13 @@ function render(){
       if (x < -tw || x > w) continue;
       const r = rows.findIndex(end => end < x - 6); if (r < 0) continue;
       rows[r] = x + tw;
-      out.push(`<div class="evlbl" style="left:${x}px;top:${h - 62 + r*24}px">◆ ${esc(txt)}</div>`);
+      out.push(`<div class="evlbl" style="left:${x}px;top:${fullH - 62 + r*24}px">◆ ${esc(txt)}</div>`);
     }
   }
-  // items
-  // 引きで見るときは文字を半分にし、表示する作品数を増やす
-  const sc = ppy >= 30 ? 1 : ppy >= 14 ? 0.75 : 0.5;
-  layer.className = sc === 1 ? "" : sc === 0.75 ? "s75" : "s50";
-  const lim = sc === 0.5 ? 2 : 3;
-  const laneH = 42 * sc, upLanes = Math.max(1, Math.floor((axisY - 60) / laneH)), dnLanes = Math.max(1, Math.floor((h - axisY - 110) / laneH));
-  const lanes = []; for (let i=0;i<Math.max(upLanes,dnLanes);i++){ if(i<upLanes) lanes.push({d:-1,i,end:-1e9}); if(i<dnLanes) lanes.push({d:1,i,end:-1e9}); }
-  const rel = related();
-  let items;
-  if (st.mode === "works"){
-    items = W.filter(o => st.types.has(o.type)).map(o => ({ o, kind:"work", y:o.year, x:y2x(o.year+.5), lab:o.ja, imp:o.imp, wd: (46 + textW(o.ja) + textW(String(o.year)) + 16) * sc }));
-  } else {
-    items = ARTISTS.filter(a => a.works.some(x => st.types.has(x.w.type))).map(a => ({ o:a, kind:"artist", y:a.from, x:y2x(a.from+.5), x2:y2x(a.to+.5), lab:a.ja, imp:Math.max(1,a.imp), wd: (40 + textW(a.ja) * 0.86 + textW(a.from===a.to? String(a.from) : a.from+"–"+a.to) + 18) * sc }));
-  }
-  items.sort((a,b)=> a.imp-b.imp || a.x-b.x);
-  const shown = [];
-  for (const it of items){
-    if (it.x < -400 || it.x > w + 40) continue;
-    const selected = st.sel && it.o === st.sel;
-    if (it.imp > lim && !selected && !rel.has(it.o)) { out.push(`<div class="dot" style="left:${it.x}px;top:${axisY+1}px;background:${it.kind==="work"?`var(--${it.o.type})`:"var(--artist)"};opacity:.6"></div>`); continue; }
-    shown.push(it);
-  }
-  // 年順にレーンへ詰める（重なり回避）
-  shown.sort((a,b)=>a.x-b.x);
-  for (const it of shown){
-    const startX = it.x - 15 * sc;
-    const endX = Math.max(startX + it.wd, it.kind==="artist" ? it.x2 + 6 : 0);
-    const lane = lanes.find(l => l.end < startX);
-    if (!lane){ out.push(`<div class="dot" style="left:${it.x}px;top:${axisY+1}px;background:var(--muted)"></div>`); continue; }
-    lane.end = endX + 8 * sc;
-    const top = lane.d < 0 ? axisY - 44*sc - lane.i*laneH : axisY + 30*sc + lane.i*laneH;
+  // 表示しきれないものは軸上の点だけ
+  for (const it of dots) out.push(`<div class="dot" style="left:${it.x}px;top:${axisY+1}px;background:${it.kind==="work"?`var(--${it.o.type})`:"var(--artist)"};opacity:.6"></div>`);
+  for (const { it, i, startX } of placed){
+    const top = it.side < 0 ? axisY - 44*sc - i*laneH : axisY + 30*sc + i*laneH;
     const cy = top + 17 * sc;
     const sTop = Math.min(cy, axisY), sH = Math.abs(cy - axisY);
     out.push(`<div class="stem" style="left:${it.x}px;top:${sTop}px;height:${sH}px"></div>`);
@@ -374,8 +397,8 @@ function related(){
 // ---------- interactions ----------
 tl.addEventListener("wheel", e => { e.preventDefault(); const r = tl.getBoundingClientRect(); zoomAt(e.clientX - r.left, Math.exp(-Math.max(-150, Math.min(150, e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY)) * 0.0022)); hideHint(); }, { passive:false });
 let drag = null;
-tl.addEventListener("pointerdown", e => { if (e.target.closest(".item,.zoomui")) return; sync(); drag = { x:e.clientX, left:st.left, moved:false }; tl.classList.add("drag"); tl.setPointerCapture(e.pointerId); });
-tl.addEventListener("pointermove", e => { if (!drag) return; hideHint(); const dx = e.clientX - drag.x; if (Math.abs(dx) > 3) drag.moved = true; st.left = drag.left - dx / st.ppy; clampV(st); tg.left = st.left; draw(); });
+tl.addEventListener("pointerdown", e => { if (e.target.closest(".item,.zoomui")) return; sync(); drag = { x:e.clientX, y:e.clientY, top:tl.scrollTop, left:st.left, moved:false }; tl.classList.add("drag"); tl.setPointerCapture(e.pointerId); });
+tl.addEventListener("pointermove", e => { if (!drag) return; hideHint(); const dx = e.clientX - drag.x; if (Math.abs(dx) > 3) drag.moved = true; st.left = drag.left - dx / st.ppy; clampV(st); tg.left = st.left; if (tl.classList.contains("tall")) tl.scrollTop = drag.top - (e.clientY - drag.y); draw(); });
 tl.addEventListener("pointerup", e => { if (drag && !drag.moved && !e.target.closest(".item")) closeAll(); drag = null; tl.classList.remove("drag"); });
 layer.addEventListener("click", e => {
   const el = e.target.closest(".item"); if (!el) return;
@@ -388,6 +411,8 @@ function hideHint(){ document.getElementById("hint").style.opacity = 0; }
 window.addEventListener("resize", () => { sync(); clamp(); draw(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape"){ if (st.page) closePage(); else closeAll(); } });
 
+const allBtn = document.getElementById("allbtn");
+allBtn.onclick = () => { st.all = !st.all; allBtn.classList.toggle("on", st.all); allBtn.textContent = st.all ? "全作品を表示中" : "全作品を表示"; if (!st.all) tl.scrollTop = 0; draw(); };
 function setMode(m){
   document.querySelectorAll("#mode button").forEach(x => x.classList.toggle("on", x.dataset.m === m));
   if (m === "list"){ renderList(); listEl.classList.add("open"); tree.classList.remove("open"); }
@@ -395,9 +420,9 @@ function setMode(m){
   try { history.replaceState(null, "", m === "list" ? "#list" : location.pathname + location.search); } catch(e){}
 }
 document.querySelectorAll("#mode button").forEach(b => b.onclick = () => setMode(b.dataset.m));
-document.querySelectorAll("#filters .chip").forEach(b => b.onclick = () => {
+document.querySelectorAll("#filters .chip[data-t]").forEach(b => b.onclick = () => {
   const t = b.dataset.t; if (st.types.has(t) && st.types.size > 1) st.types.delete(t); else st.types.add(t);
-  document.querySelectorAll("#filters .chip").forEach(x => x.classList.toggle("off", !st.types.has(x.dataset.t)));
+  document.querySelectorAll("#filters .chip[data-t]").forEach(x => x.classList.toggle("off", !st.types.has(x.dataset.t)));
   draw(); if (listEl.classList.contains("open")) renderList();
 });
 
