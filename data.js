@@ -328,7 +328,6 @@ window.CA_DATA = {
         { a: "kotaki", role: "コンセプトアート", pieces: [
           { title: "ドラゴン「シャッタラー」", img: "https://wiki.guildwars2.com/images/f/f4/Dragon_03_concept_art_%28The_Shatterer%29.jpg", source: "Guild Wars 2 公式Wiki", sourceUrl: "https://wiki.guildwars2.com/wiki/Category:Art_by_Kekai_Kotaki" },
           { title: "飛翔するドラゴン", img: "https://wiki.guildwars2.com/images/3/33/Dragon_04_concept_art_%28Dragon_Flying%29.jpg", source: "Guild Wars 2 公式Wiki", sourceUrl: "https://wiki.guildwars2.com/wiki/Category:Art_by_Kekai_Kotaki" },
-          { title: "コープス・ドラゴン", img: "https://wiki.guildwars2.com/images/f/fd/Corpse_Dragon_concept_art.jpg", source: "Guild Wars 2 公式Wiki", sourceUrl: "https://wiki.guildwars2.com/wiki/Category:Art_by_Kekai_Kotaki" },
         ] },
         { a: "prins", role: "環境コンセプト", pieces: [
           { title: "岩山の風景", img: "https://d3b4yo2b5lbfy.cloudfront.net/wp-content/uploads/2012/09/rockscape-_theoprins-590x413.jpg", source: "Guild Wars 2 公式サイト「Concept Artist Spotlight: Theo Prins」", sourceUrl: "https://www.guildwars2.com/en/news/concept-artist-spotlight-theo-prins/" },
