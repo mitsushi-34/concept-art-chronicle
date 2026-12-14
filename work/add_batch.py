@@ -20,21 +20,23 @@ base_titles = {m.group(1).lower() for m in re.finditer(r'title: "((?:[^"\\]|\\.)
 def slug(s):
     return re.sub(r'[^a-z0-9]+', '_', s.lower()).strip('_')[:40] or 'x'
 
-def artist_id(name):
+def artist_id(name, ja=''):
     key = name.lower()
     if key in base_artists: return base_artists[key]
     aid = 'x_' + slug(name)
     if aid not in data['artists']:
-        data['artists'][aid] = {"name": name, "ja": name, "born": None, "country": "", "bio": ""}
+        data['artists'][aid] = {"name": name, "ja": ja or name, "born": None, "country": "", "bio": ""}
     return aid
 
 added = merged = 0
 rows = [json.loads(l) for l in open(sys.argv[1]) if l.strip()] if sys.argv[1].endswith('.jsonl') else json.load(open(sys.argv[1]))
 for b in rows:
     src = "ArtStation Magazine「%s」" % b['ref_title'] if 'artstation.com' in b['url'] else b['ref_title']
+    src = b.get('src', src)
     credits = {}
-    for name, role, img in b['artists']:
-        aid = artist_id(name.strip())
+    for ent in b['artists']:
+        name, role, img = ent[:3]
+        aid = artist_id(name.strip(), ent[3] if len(ent) > 3 else '')
         c = credits.setdefault(aid, {"a": aid, "role": role, "pieces": []})
         if img:
             c['pieces'].append({"title": "%s のコンセプトアート" % b['ja'], "img": img, "source": src, "sourceUrl": b['url']})
