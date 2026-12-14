@@ -60,6 +60,14 @@
   .item.ar .ico{width:22px;height:22px;font-size:10px}
   .item.ar small{font-size:10px}
   .item small{color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+  #layer.s75 .item,#layer.s75 .item.ar{font-size:9.75px;gap:6px;padding:3px 7px 3px 3px}
+  #layer.s75 .ico{width:20px;height:20px;font-size:9px}
+  #layer.s75 .ico::after{width:11px;height:11px;font-size:7px}
+  #layer.s75 .item small{font-size:8.5px}
+  #layer.s50 .item,#layer.s50 .item.ar{font-size:6.5px;gap:3px;padding:2px 5px 2px 2px}
+  #layer.s50 .ico{width:13px;height:13px;font-size:6px}
+  #layer.s50 .ico::after{display:none}
+  #layer.s50 .item small{font-size:5.5px}
   .dot{position:absolute;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;z-index:2;pointer-events:none}
   .ico{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;color:#14110c;flex:none;position:relative}
   .ico::after{content:attr(data-t);position:absolute;right:-3px;bottom:-3px;font-size:9px;background:var(--bg);border-radius:50%;width:14px;height:14px;display:grid;place-items:center}
@@ -72,6 +80,26 @@
   .hint{position:absolute;left:20px;bottom:16px;font-size:12px;color:var(--muted);background:rgba(22,26,33,.85);border:1px solid var(--line);padding:8px 12px;border-radius:8px;pointer-events:none;z-index:4}
   .zoomui{position:absolute;right:16px;bottom:16px;display:flex;flex-direction:column;gap:6px;z-index:4}
   .zoomui button{width:36px;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--panel);font-size:18px}
+
+  /* ---------- list page ---------- */
+  #list{position:absolute;top:var(--hdr);left:0;right:0;bottom:0;overflow:auto;background:var(--bg);z-index:15;display:none}
+  #list.open{display:block}
+  .ls{max-width:1240px;margin:0 auto;padding:32px 24px 60px;display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:40px}
+  .ls h2{font-size:22px;margin:0 0 4px}
+  .ls .lead{color:var(--muted);font-size:13px;margin:0 0 18px}
+  .ls h4{font-size:13px;color:var(--accent);margin:22px 0 6px;letter-spacing:.06em}
+  .ls ul{list-style:none;margin:0;padding:0}
+  .ls li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:1.5}
+  .ls .yr{color:var(--muted);font-variant-numeric:tabular-nums;font-size:13px}
+  .ls .en{color:var(--muted);font-size:12px;margin-left:6px}
+  .ls .who{grid-column:2;font-size:13px;color:var(--muted)}
+  .ls a.lk{color:var(--text);text-decoration:none;border-bottom:1px solid #4a5262;cursor:pointer}
+  .ls a.lk:hover{color:var(--accent);border-color:var(--accent)}
+  .ls .who a.lk{color:#cfd4dc}
+  .ls .tp{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px}
+  .ls .alist li{grid-template-columns:minmax(0,1fr)}
+  .ls .alist .who{grid-column:1}
+  @media (max-width:900px){.ls{grid-template-columns:minmax(0,1fr)}}
 
   /* ---------- tree (left) ---------- */
   #tree{position:absolute;top:calc(var(--hdr) + 12px);left:12px;width:calc(33.333vw - 24px);max-height:calc(100% - var(--hdr) - 24px);overflow:auto;background:rgba(27,32,41,.97);border:1px solid var(--line);border-radius:14px;padding:18px 18px 22px;z-index:20;box-shadow:0 20px 50px rgba(0,0,0,.45);transform:translateX(-110%);transition:transform .28s ease}
@@ -156,6 +184,7 @@
   <div class="seg" id="mode">
     <button data-m="works" class="on">作品で見る</button>
     <button data-m="artists">アーティストで見る</button>
+    <button data-m="list">一覧</button>
   </div>
   <div class="filters" id="filters">
     <button class="chip" data-t="film"><i style="background:var(--film)"></i>映画</button>
@@ -174,10 +203,11 @@
   <div class="zoomui"><button id="zin" title="拡大">＋</button><button id="zout" title="縮小">－</button><button id="zfit" title="全体" style="font-size:13px">全</button></div>
 </div>
 
+<section id="list"></section>
 <aside id="tree"></aside>
 <section id="page"></section>
 
-<script src="data.js?v=3"></script>
+<script src="data.js?v=4"></script>
 <script>
 (() => {
 const D = window.CA_DATA;
@@ -290,15 +320,18 @@ function render(){
     }
   }
   // items
-  const lim = ppy >= 30 ? 3 : ppy >= 14 ? 2 : 1;
-  const laneH = 42, upLanes = Math.max(1, Math.floor((axisY - 60) / laneH)), dnLanes = Math.max(1, Math.floor((h - axisY - 110) / laneH));
+  // 引きで見るときは文字を半分にし、表示する作品数を増やす
+  const sc = ppy >= 30 ? 1 : ppy >= 14 ? 0.75 : 0.5;
+  layer.className = sc === 1 ? "" : sc === 0.75 ? "s75" : "s50";
+  const lim = sc === 0.5 ? 2 : 3;
+  const laneH = 42 * sc, upLanes = Math.max(1, Math.floor((axisY - 60) / laneH)), dnLanes = Math.max(1, Math.floor((h - axisY - 110) / laneH));
   const lanes = []; for (let i=0;i<Math.max(upLanes,dnLanes);i++){ if(i<upLanes) lanes.push({d:-1,i,end:-1e9}); if(i<dnLanes) lanes.push({d:1,i,end:-1e9}); }
   const rel = related();
   let items;
   if (st.mode === "works"){
-    items = W.filter(o => st.types.has(o.type)).map(o => ({ o, kind:"work", y:o.year, x:y2x(o.year+.5), lab:o.ja, imp:o.imp, wd: 46 + textW(o.ja) + textW(String(o.year)) + 16 }));
+    items = W.filter(o => st.types.has(o.type)).map(o => ({ o, kind:"work", y:o.year, x:y2x(o.year+.5), lab:o.ja, imp:o.imp, wd: (46 + textW(o.ja) + textW(String(o.year)) + 16) * sc }));
   } else {
-    items = ARTISTS.filter(a => a.works.some(x => st.types.has(x.w.type))).map(a => ({ o:a, kind:"artist", y:a.from, x:y2x(a.from+.5), x2:y2x(a.to+.5), lab:a.ja, imp:Math.max(1,a.imp), wd: 40 + textW(a.ja) * 0.86 + textW(a.from===a.to? String(a.from) : a.from+"–"+a.to) + 18 }));
+    items = ARTISTS.filter(a => a.works.some(x => st.types.has(x.w.type))).map(a => ({ o:a, kind:"artist", y:a.from, x:y2x(a.from+.5), x2:y2x(a.to+.5), lab:a.ja, imp:Math.max(1,a.imp), wd: (40 + textW(a.ja) * 0.86 + textW(a.from===a.to? String(a.from) : a.from+"–"+a.to) + 18) * sc }));
   }
   items.sort((a,b)=> a.imp-b.imp || a.x-b.x);
   const shown = [];
@@ -311,13 +344,13 @@ function render(){
   // 年順にレーンへ詰める（重なり回避）
   shown.sort((a,b)=>a.x-b.x);
   for (const it of shown){
-    const startX = it.x - 15;
+    const startX = it.x - 15 * sc;
     const endX = Math.max(startX + it.wd, it.kind==="artist" ? it.x2 + 6 : 0);
     const lane = lanes.find(l => l.end < startX);
     if (!lane){ out.push(`<div class="dot" style="left:${it.x}px;top:${axisY+1}px;background:var(--muted)"></div>`); continue; }
-    lane.end = endX + 8;
-    const top = lane.d < 0 ? axisY - 44 - lane.i*laneH : axisY + 30 + lane.i*laneH;
-    const cy = top + 17;
+    lane.end = endX + 8 * sc;
+    const top = lane.d < 0 ? axisY - 44*sc - lane.i*laneH : axisY + 30*sc + lane.i*laneH;
+    const cy = top + 17 * sc;
     const sTop = Math.min(cy, axisY), sH = Math.abs(cy - axisY);
     out.push(`<div class="stem" style="left:${it.x}px;top:${sTop}px;height:${sH}px"></div>`);
     out.push(`<div class="dot" style="left:${it.x}px;top:${axisY+1}px;background:${it.kind==="work"?`var(--${it.o.type})`:"var(--artist)"}"></div>`);
@@ -355,14 +388,40 @@ function hideHint(){ document.getElementById("hint").style.opacity = 0; }
 window.addEventListener("resize", () => { sync(); clamp(); draw(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape"){ if (st.page) closePage(); else closeAll(); } });
 
-document.querySelectorAll("#mode button").forEach(b => b.onclick = () => {
-  document.querySelectorAll("#mode button").forEach(x => x.classList.toggle("on", x === b));
-  st.mode = b.dataset.m; draw();
-});
+function setMode(m){
+  document.querySelectorAll("#mode button").forEach(x => x.classList.toggle("on", x.dataset.m === m));
+  if (m === "list"){ renderList(); listEl.classList.add("open"); tree.classList.remove("open"); }
+  else { listEl.classList.remove("open"); st.mode = m; draw(); }
+  try { history.replaceState(null, "", m === "list" ? "#list" : location.pathname + location.search); } catch(e){}
+}
+document.querySelectorAll("#mode button").forEach(b => b.onclick = () => setMode(b.dataset.m));
 document.querySelectorAll("#filters .chip").forEach(b => b.onclick = () => {
   const t = b.dataset.t; if (st.types.has(t) && st.types.size > 1) st.types.delete(t); else st.types.add(t);
   document.querySelectorAll("#filters .chip").forEach(x => x.classList.toggle("off", !st.types.has(x.dataset.t)));
-  draw();
+  draw(); if (listEl.classList.contains("open")) renderList();
+});
+
+// ---------- list page（テキストだけの一覧） ----------
+const listEl = document.getElementById("list");
+function renderList(){
+  const ws = W.filter(w => st.types.has(w.type)).slice().sort((a,b) => a.year - b.year || a.ja.localeCompare(b.ja, "ja"));
+  const byDecade = {};
+  ws.forEach(w => (byDecade[Math.floor(w.year/10)*10] ||= []).push(w));
+  const aLink = a => `<a class="lk" data-a="${a.id}">${esc(a.ja)}</a>`;
+  const wLink = w => `<a class="lk" data-w="${w.id}">${esc(w.ja)}</a>`;
+  const arts = ARTISTS.filter(a => a.works.some(x => st.types.has(x.w.type))).slice().sort((a,b) => a.ja.localeCompare(b.ja, "ja"));
+  listEl.innerHTML = `<div class="ls">
+    <div><h2>作品一覧</h2><p class="lead">${ws.length}作品。作品名でタイムライン上の位置へ、アーティスト名でアーティストページへ移動します。</p>
+      ${Object.keys(byDecade).map(d => `<h4>${d}年代</h4><ul>${byDecade[d].map(w => `<li><span class="yr">${w.year}</span><span><i class="tp" style="background:var(--${w.type})"></i>${wLink(w)}<span class="en">${esc(w.title)}</span></span><span class="who">${w.credits.map(c => aLink(A[c.a])).join("、")}</span></li>`).join("")}</ul>`).join("")}
+    </div>
+    <div class="alist"><h2>アーティスト一覧</h2><p class="lead">${arts.length}人。名前をクリックするとアーティストページが開きます。</p>
+      <ul>${arts.map(a => `<li><span>${aLink(a)}<span class="en">${esc(a.name)}</span></span><span class="who">${a.works.map(x => wLink(x.w)).join("、")}</span></li>`).join("")}</ul>
+    </div></div>`;
+}
+listEl.addEventListener("click", e => {
+  const l = e.target.closest("[data-a],[data-w]"); if (!l) return;
+  if (l.dataset.a) openPage(A[l.dataset.a]);
+  else { const w = byId[l.dataset.w]; closePage(); setMode("works"); openWork(w); focusYear(w.year, 40); }
 });
 
 // ---------- tree ----------
@@ -454,8 +513,10 @@ function showSug(){
 }
 function pick(h){
   sug.style.display = "none"; q.value = ""; q.blur();
+  if (listEl.classList.contains("open") && h.k === "artist") return openPage(h.o);
+  if (listEl.classList.contains("open")) setMode("works");
   if (h.k === "work"){ if (!st.types.has(h.o.type)) document.querySelector(`.chip[data-t="${h.o.type}"]`).click(); openWork(h.o); focusYear(h.o.year, 40); }
-  else { if (st.mode !== "artists") document.querySelector('#mode [data-m="artists"]').click(); openArtistTree(h.o); openPage(h.o); focusYear(h.o.from, 40); }
+  else { if (st.mode !== "artists") setMode("artists"); openArtistTree(h.o); openPage(h.o); focusYear(h.o.from, 40); }
 }
 q.addEventListener("input", showSug);
 q.addEventListener("keydown", e => {
@@ -469,6 +530,7 @@ sug.addEventListener("mousedown", e => { const li = e.target.closest("li"); if (
 q.addEventListener("blur", () => setTimeout(() => sug.style.display = "none", 120));
 
 st.ppy = minPpy(); st.left = MIN; clampV(st); sync(); draw();
+if (location.hash === "#list") setMode("list");
 })();
 </script>
 </body>
