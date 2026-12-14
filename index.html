@@ -30,7 +30,7 @@
   .chip i{width:9px;height:9px;border-radius:50%;display:inline-block}
   .chip.off{opacity:.35}
   .chip.on{background:var(--accent);color:#1a1205;border-color:var(--accent);font-weight:700}
-  .side{position:absolute;left:8px;font-size:11px;color:var(--muted);background:rgba(15,17,21,.8);padding:2px 6px;border-radius:4px;pointer-events:none;z-index:4}
+  .side{position:absolute;left:0;width:18px;writing-mode:vertical-rl;font-size:11px;line-height:18px;letter-spacing:.1em;color:var(--muted);background:rgba(22,26,33,.92);border-right:1px solid var(--line);padding:8px 0;border-radius:0 4px 4px 0;pointer-events:none;z-index:6;text-align:center}
   #tl.tall{overflow-y:auto}
   .search{margin-left:auto;position:relative}
   .search input{background:var(--bg);border:1px solid var(--line);border-radius:999px;color:var(--text);padding:7px 14px;width:240px;font:inherit;font-size:13px}
@@ -211,7 +211,7 @@
 <aside id="tree"></aside>
 <section id="page"></section>
 
-<script src="data.js?v=5"></script>
+<script src="data.js?v=6"></script>
 <script>
 (() => {
 const D = window.CA_DATA;
@@ -318,18 +318,31 @@ function render(){
     if (it.imp > lim && st.sel !== it.o && !rel.has(it.o)) { dots.push(it); continue; }
     shown.push(it);
   }
-  // 重要な作品から先に、上下それぞれのレーンへ詰める（重なり回避）
-  shown.sort((a,b) => a.imp - b.imp || a.x - b.x);
+  // 同じ年の作品はひとかたまりにして、間に他の作品を挟まずに縦へ並べる。
+  // かたまりの中では短いタイトルほど軸の近くに置く。
   const lanes = { "-1": [], "1": [] };
+  const groups = new Map();
   for (const it of shown){
-    const startX = it.x - 15 * sc;
-    const endX = Math.max(startX + it.wd, it.kind === "artist" ? it.x2 + 6 : 0);
-    const L = lanes[it.side], max = it.side < 0 ? maxUp : maxDn;
-    let i = L.findIndex(l => l.every(([a,b]) => endX + 8*sc < a || startX > b + 8*sc));
-    if (i < 0){ if (L.length >= max){ dots.push(it); continue; } L.push([]); i = L.length - 1; }
-    L[i].push([startX, endX]);
-    placed.push({ it, i, startX });
+    const key = it.side + ":" + (it.kind === "work" ? it.o.year : it.o.from);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(it);
   }
+  const free = (L, i, a, b) => !L[i] || L[i].every(([x, y]) => b + 8*sc < x || a > y + 8*sc);
+  [...groups.values()].sort((g, h) => g[0].x - h[0].x).forEach(g => {
+    g.sort((a, b) => a.wd - b.wd);
+    const side = g[0].side, L = lanes[side], max = side < 0 ? maxUp : maxDn;
+    const iv = g.map(it => { const a = it.x - 15 * sc; return [a, Math.max(a + it.wd, it.kind === "artist" ? it.x2 + 6 : 0)]; });
+    // かたまり全員が連続した段に入れる、いちばん軸に近い位置を探す
+    let i = 0;
+    while (!iv.every(([a, b], k) => free(L, i + k, a, b))) i++;
+    g.forEach((it, k) => {
+      const lane = i + k;
+      if (lane >= max){ dots.push(it); return; }
+      while (L.length <= lane) L.push([]);
+      L[lane].push(iv[k]);
+      placed.push({ it, i: lane, startX: iv[k][0] });
+    });
+  });
   const upN = lanes["-1"].length, dnN = lanes["1"].length;
   // 軸の位置と全体の高さ
   const axisY = st.all ? Math.max(Math.round(h * 0.5), Math.round(70 + 44*sc + upN * laneH)) : Math.round(h * 0.5);
@@ -345,7 +358,7 @@ function render(){
     out.push(`<div class="era" style="left:${x}px;width:${x2-x}px">${vis > textW(e.label) + 24 ? `<span style="left:${Math.max(10,-x+10)}px">${esc(e.label)}</span>` : ""}</div>`);
   }
   out.push(`<div class="axis" style="top:${axisY}px;right:auto;width:${Math.max(0, y2x(MAX))}px"></div>`);
-  out.push(`<div class="side up" style="top:${axisY - 26}px">▲ 映画・アニメ</div><div class="side dn" style="top:${axisY + 30}px">▼ ゲーム</div>`);
+  out.push(`<div class="side up" style="top:${axisY - 8}px;transform:translateY(-100%)">映画・アニメ ▲</div><div class="side dn" style="top:${axisY + 8}px">▼ ゲーム</div>`);
   // ticks
   const step = ppy > 60 ? 1 : ppy > 24 ? 5 : ppy > 9 ? 10 : 20;
   const major = step === 1 ? 10 : step === 5 ? 10 : 50;
