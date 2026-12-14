@@ -261,8 +261,8 @@
 <aside id="tree"></aside>
 <section id="page"></section>
 
-<script src="data.js?v=12"></script>
-<script src="extra.js?v=12"></script>
+<script src="data.js?v=13"></script>
+<script src="extra.js?v=13"></script>
 <script>
 (() => {
 const D = window.CA_DATA;
@@ -304,7 +304,7 @@ const ARTISTS = Object.values(A).filter(a => a.works.length);
 // 引用画像の数、クレジットされたアーティストの数で順位を付ける
 const FAME = (window.CA_EXTRA && window.CA_EXTRA.fame) || {};
 const KEY = new Set(["metropolis","snowwhite","pinocchio","2001","starwars","alien","empire","bladerunner","dq","ff1","totoro","jurassic","gits","ff7","mgs","ep1","matrix","ico","halo","lotr","wow","sotc","bioshock","ac1","avatar","skyrim","tlou","ow","gow","dune",
-  "x_nausica_of_the_valley_of_the_wind","x_half_life_2","x_the_lion_king","x_sleeping_beauty","x_close_encounters_of_the_third_kind","x_dr_no","x_conan_the_barbarian","x_the_secret_of_monkey_island","x_horizon_zero_dawn","x_cyberpunk_2077","x_clair_obscur_expedition_33"]);
+  "x_nausica_of_the_valley_of_the_wind","x_half_life_2","x_the_lion_king","x_sleeping_beauty","x_close_encounters_of_the_third_kind","x_dr_no","x_conan_the_barbarian","x_the_secret_of_monkey_island","x_horizon_zero_dawn","x_cyberpunk_2077","x_clair_obscur_expedition_33","x_the_cabinet_of_dr_caligari","x_fantasia","x_gone_with_the_wind","x_20_000_leagues_under_the_sea","x_godzilla_1954","x_mobile_suit_gundam","x_star_trek_the_motion_picture","x_destination_moon","x_space_invaders","x_the_wizard_of_oz"]);
 for (const w of W){
   const imgs = w.credits.reduce((n, c) => n + (c.pieces || []).filter(p => p.img).length, 0);
   const fame = FAME[w.id] ?? (w.imp === 1 ? 70 : w.imp === 2 ? 45 : 25);
