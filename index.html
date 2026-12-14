@@ -114,6 +114,8 @@
   .root h2{margin:0;font-size:18px;line-height:1.3}
   .root .sub{color:var(--muted);font-size:12px;margin-top:3px}
   .root p{font-size:13px;color:#c9cdd4;margin:8px 0 0;line-height:1.6}
+  .root .ref{font-size:11.5px;color:var(--muted)}
+  .root .ref a{color:var(--accent);text-decoration:none}
   .root.link{cursor:pointer}
   .root.link h2{text-decoration:underline;text-decoration-color:var(--artist);text-underline-offset:4px}
   .branches{list-style:none;margin:16px 0 0 22px;padding:0;position:relative}
@@ -211,10 +213,26 @@
 <aside id="tree"></aside>
 <section id="page"></section>
 
-<script src="data.js?v=6"></script>
+<script src="data.js?v=7"></script>
+<script src="extra.js?v=7"></script>
 <script>
 (() => {
 const D = window.CA_DATA;
+// extra.js（出典つきで追加した作品）を取り込む
+(function mergeExtra(){
+  const X = window.CA_EXTRA; if (!X) return;
+  Object.assign(D.artists, X.artists);
+  for (const w of X.works){
+    const same = D.works.find(o => o.title.toLowerCase() === w.title.toLowerCase());
+    if (same){
+      for (const c of w.credits){
+        const ex = same.credits.find(k => k.a === c.a);
+        if (ex) ex.pieces = (ex.pieces || []).concat(c.pieces || []); else same.credits.push(c);
+      }
+      if (!same.ref) { same.ref = w.ref; same.refTitle = w.refTitle; }
+    } else D.works.push(w);
+  }
+})();
 const A = D.artists, W = D.works;
 const byId = Object.fromEntries(W.map(w => [w.id, w]));
 const TYPE = { film:{label:"映画", t:"🎬"}, game:{label:"ゲーム", t:"🎮"}, anime:{label:"アニメ", t:"✏️"} };
@@ -467,7 +485,7 @@ const tree = document.getElementById("tree");
 function openWork(w){
   st.sel = w; st.selKind = "work";
   tree.innerHTML = `<button class="x" data-close>×</button>
-    <div class="root">${workIco(w)}<div><h2>${esc(w.ja)}</h2><div class="sub">${esc(w.title)} ・ ${w.year} ・ ${TYPE[w.type].label}</div><p>${esc(w.desc||"")}</p></div></div>
+    <div class="root">${workIco(w)}<div><h2>${esc(w.ja)}</h2><div class="sub">${esc(w.title)} ・ ${w.year} ・ ${TYPE[w.type].label}</div><p>${esc(w.desc||"")}</p>${w.ref ? `<p class="ref">クレジット出典：<a href="${esc(w.ref)}" target="_blank" rel="noopener">${esc(w.refTitle || w.ref)} ↗</a></p>` : ""}</div></div>
     <div class="tree-label">メインのコンセプトアートを手がけたアーティスト</div>
     <ul class="branches">${w.credits.map(c => { const a = A[c.a]; return `<li><button class="node${st.page===a?" sel":""}" data-a="${a.id}">${artIco(a)}<span><b>${esc(a.ja)}</b><small>${esc(c.role)}</small></span><span class="arrow">›</span></button></li>`; }).join("")}</ul>`;
   tree.classList.add("open"); draw();
@@ -513,7 +531,7 @@ function openPage(a){
     <div class="links">${linkList(a)}</div>
     <div class="note">「公式」は確認済みのリンク、「検索」は名前から作った検索リンクです。公式アカウントが分かったら data.js の links に追記してください。${a.died?"故人のため、本人のSNSは存在しない場合があります。":""}</div>
     <h3>プロフィール</h3>
-    <div class="bio">${esc(a.bio||"")}</div>
+    <div class="bio">${esc(a.bio || `${a.works.map(x => "『" + x.w.ja + "』").join("")}で${[...new Set(a.works.map(x => x.c.role))].join("・")}を担当。`)}</div>
     <h3>関わった作品とコンセプトアート</h3>
     ${a.works.map(({w,c}) => `<div class="wk"><div class="wk-h" data-w="${w.id}">${workIco(w)}<div><b>${esc(w.ja)}</b><small>${esc(w.title)} ・ ${w.year} ・ ${TYPE[w.type].label}</small></div><span class="role">${esc(c.role)}</span></div>
       <div class="gal">${(c.pieces||[]).map(p => { const t = typeof p === "string" ? p : p.title, img = typeof p === "object" && p.img;
