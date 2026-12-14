@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Concept Art Chronicle｜コンセプトアート史タイムライン</title>
+<meta name="claude:search" content="ゲームと映画のコンセプトアートの歴史を年表で見るインタラクティブなサイト。ホイールで拡大すると作品名とアイコンが現れ、作品をクリックすると担当したコンセプトアーティストがツリー表示される。アーティストページにはSNS・ホームページへのリンクと参加作品が並び、作品とアーティストの表示モードを切り替えられる。暗い背景の横長タイムライン。">
+<style>
+  :root{
+    --bg:#0f1115; --bg2:#161a21; --panel:#1b2029; --line:#2a313d; --text:#e9e6df; --muted:#9aa3b2;
+    --accent:#f0b45a; --film:#e8a33d; --game:#4fb3d9; --anime:#d96b9a; --artist:#9b8cf0;
+    --hdr:56px;
+    font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic UI",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);overflow:hidden}
+  a{color:inherit}
+  button{font:inherit;color:inherit;cursor:pointer}
+
+  /* ---------- header ---------- */
+  header{height:var(--hdr);display:flex;align-items:center;gap:16px;padding:0 20px;border-bottom:1px solid var(--line);background:var(--bg2);position:relative;z-index:30}
+  .brand{display:flex;flex-direction:column;line-height:1.15;margin-right:8px;white-space:nowrap}
+  .brand b{font-family:Georgia,"Times New Roman",serif;font-size:19px;letter-spacing:.04em}
+  .brand small{color:var(--muted);font-size:11px}
+  .seg{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px}
+  .seg button{border:0;background:none;padding:6px 14px;border-radius:999px;font-size:13px;color:var(--muted)}
+  .seg button.on{background:var(--accent);color:#1a1205;font-weight:700}
+  .filters{display:flex;gap:6px}
+  .chip{border:1px solid var(--line);background:none;border-radius:999px;padding:5px 11px;font-size:12px;display:flex;align-items:center;gap:6px}
+  .chip i{width:9px;height:9px;border-radius:50%;display:inline-block}
+  .chip.off{opacity:.35}
+  .search{margin-left:auto;position:relative}
+  .search input{background:var(--bg);border:1px solid var(--line);border-radius:999px;color:var(--text);padding:7px 14px;width:240px;font:inherit;font-size:13px}
+  .search ul{position:absolute;right:0;top:38px;width:320px;max-height:320px;overflow:auto;list-style:none;margin:0;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:10px;display:none}
+  .search li{padding:7px 9px;border-radius:6px;font-size:13px;cursor:pointer;display:flex;gap:8px;align-items:center}
+  .search li:hover,.search li.hl{background:#262d39}
+  .search li small{color:var(--muted);margin-left:auto}
+
+  /* ---------- timeline ---------- */
+  #tl{position:absolute;top:var(--hdr);left:0;right:0;bottom:0;overflow:hidden;cursor:grab;user-select:none}
+  #tl.drag{cursor:grabbing}
+  #layer{position:absolute;inset:0}
+  .era{position:absolute;top:0;bottom:0;border-left:1px dashed #262c36}
+  .era span{position:absolute;top:12px;left:10px;font-size:12px;color:#6d7686;white-space:nowrap;letter-spacing:.05em}
+  .era:nth-child(odd){background:rgba(255,255,255,.012)}
+  .axis{position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,#3a4250,#59616f,#3a4250)}
+  .tick{position:absolute;width:1px;background:#3a4250}
+  .tick span{position:absolute;top:8px;left:-20px;width:40px;text-align:center;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .tick.major{background:#59616f}
+  .tick.major span{color:var(--text);font-weight:600;font-size:12px}
+  .event{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;background:var(--accent);transform:rotate(45deg);border-radius:2px;z-index:2}
+  .evlbl{position:absolute;margin-left:-5px;white-space:nowrap;font-size:11px;color:var(--accent);opacity:.85;pointer-events:none;z-index:2}
+  .stem{position:absolute;width:1px;background:#3b4351;pointer-events:none}
+  .item{position:absolute;display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;border-radius:999px;background:var(--panel);border:1px solid var(--line);white-space:nowrap;font-size:13px;cursor:pointer;transition:border-color .15s,background .15s,opacity .2s;z-index:3}
+  .item:hover{border-color:var(--accent);background:#232a35;z-index:5}
+  .item.sel{border-color:var(--accent);box-shadow:0 0 0 2px rgba(240,180,90,.35)}
+  .item.rel{border-color:#8f7a50}
+  .item.dim{opacity:.25}
+  .item.ar{font-size:11.5px;gap:6px;padding:3px 9px 3px 3px}
+  .item.ar .ico{width:22px;height:22px;font-size:10px}
+  .item.ar small{font-size:10px}
+  .item small{color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+  .dot{position:absolute;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;z-index:2;pointer-events:none}
+  .ico{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;color:#14110c;flex:none;position:relative}
+  .ico::after{content:attr(data-t);position:absolute;right:-3px;bottom:-3px;font-size:9px;background:var(--bg);border-radius:50%;width:14px;height:14px;display:grid;place-items:center}
+  .ico.film{background:linear-gradient(135deg,#f6c56f,var(--film))}
+  .ico.game{background:linear-gradient(135deg,#8fdaf5,var(--game))}
+  .ico.anime{background:linear-gradient(135deg,#f1a1c2,var(--anime))}
+  .ico.artist{background:linear-gradient(135deg,#c6bcff,var(--artist))}
+  .ico.artist::after{display:none}
+  .span{position:absolute;height:3px;border-radius:3px;background:rgba(155,140,240,.45);pointer-events:none;z-index:2}
+  .hint{position:absolute;left:20px;bottom:16px;font-size:12px;color:var(--muted);background:rgba(22,26,33,.85);border:1px solid var(--line);padding:8px 12px;border-radius:8px;pointer-events:none;z-index:4}
+  .zoomui{position:absolute;right:16px;bottom:16px;display:flex;flex-direction:column;gap:6px;z-index:4}
+  .zoomui button{width:36px;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--panel);font-size:18px}
+
+  /* ---------- tree (left) ---------- */
+  #tree{position:absolute;top:calc(var(--hdr) + 12px);left:12px;width:calc(33.333vw - 24px);max-height:calc(100% - var(--hdr) - 24px);overflow:auto;background:rgba(27,32,41,.97);border:1px solid var(--line);border-radius:14px;padding:18px 18px 22px;z-index:20;box-shadow:0 20px 50px rgba(0,0,0,.45);transform:translateX(-110%);transition:transform .28s ease}
+  #tree.open{transform:none}
+  .x{position:absolute;top:10px;right:10px;border:0;background:none;color:var(--muted);font-size:20px;width:30px;height:30px;border-radius:6px}
+  .x:hover{background:#262d39;color:var(--text)}
+  .root{display:flex;gap:12px;align-items:flex-start;padding-right:24px}
+  .root .ico{width:46px;height:46px;font-size:18px}
+  .root h2{margin:0;font-size:18px;line-height:1.3}
+  .root .sub{color:var(--muted);font-size:12px;margin-top:3px}
+  .root p{font-size:13px;color:#c9cdd4;margin:8px 0 0;line-height:1.6}
+  .root.link{cursor:pointer}
+  .root.link h2{text-decoration:underline;text-decoration-color:var(--artist);text-underline-offset:4px}
+  .branches{list-style:none;margin:16px 0 0 22px;padding:0;position:relative}
+  .branches li{position:relative;padding:6px 0 6px 26px}
+  .branches li::before{content:"";position:absolute;left:0;top:-6px;bottom:0;border-left:2px solid #3d4656}
+  .branches li:last-child::before{bottom:auto;height:calc(50% + 6px)}
+  .branches li::after{content:"";position:absolute;left:0;top:50%;width:22px;border-top:2px solid #3d4656}
+  .node{display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:10px;background:var(--bg2);border:1px solid var(--line);cursor:pointer;width:100%;text-align:left;transition:border-color .15s,background .15s}
+  .node:hover,.node.sel{border-color:var(--accent);background:#222935}
+  .node b{display:block;font-size:14px}
+  .node small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
+  .node .arrow{margin-left:auto;color:var(--muted)}
+  .tree-label{font-size:11px;letter-spacing:.12em;color:var(--muted);margin:18px 0 0 0}
+
+  /* ---------- artist page (right 2/3) ---------- */
+  #page{position:absolute;top:var(--hdr);right:0;bottom:0;width:66.667vw;background:var(--bg2);border-left:1px solid var(--line);z-index:25;transform:translateX(102%);transition:transform .32s cubic-bezier(.2,.8,.2,1);overflow:auto;box-shadow:-30px 0 60px rgba(0,0,0,.4)}
+  #page.open{transform:none}
+  .pg{padding:36px 48px 60px;max-width:1100px}
+  .pg-head{display:flex;gap:20px;align-items:center}
+  .pg-head .ico{width:76px;height:76px;font-size:28px}
+  .pg h1{margin:0;font-size:30px;line-height:1.2}
+  .pg .en{color:var(--muted);font-family:Georgia,serif;font-size:16px;margin-top:4px}
+  .pg .meta{color:var(--muted);font-size:13px;margin-top:6px}
+  .pg h3{font-size:12px;letter-spacing:.14em;color:var(--accent);margin:34px 0 12px;font-weight:700}
+  .bio{font-size:15px;line-height:1.85;color:#d6d8dc;max-width:760px}
+  .links{display:flex;flex-wrap:wrap;gap:8px}
+  .links a{display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);text-decoration:none;font-size:13px}
+  .links a:hover{border-color:var(--accent)}
+  .links a.official{border-color:#6b5a35;background:#2a2417}
+  .links a em{font-style:normal;font-size:10px;padding:2px 6px;border-radius:4px;background:#323a47;color:var(--muted)}
+  .links a.official em{background:var(--accent);color:#1a1205}
+  .note{font-size:11.5px;color:var(--muted);margin-top:8px}
+  .wk{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:18px;margin-bottom:16px}
+  .wk-h{display:flex;gap:12px;align-items:center;cursor:pointer}
+  .wk-h b{font-size:16px}
+  .wk-h small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+  .wk-h .role{margin-left:auto;font-size:12px;padding:4px 10px;border-radius:999px;background:#2b3240;color:#cfd4dc;white-space:nowrap}
+  .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-top:14px}
+  .art{aspect-ratio:16/10;border-radius:10px;overflow:hidden;position:relative;background:
+      radial-gradient(120% 90% at 20% 10%,rgba(255,255,255,.08),transparent 60%),
+      linear-gradient(160deg,#28303c,#1a1f28);border:1px solid var(--line);display:flex;flex-direction:column;justify-content:flex-end;padding:12px}
+  .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .art .cap{position:relative;font-size:13px;font-weight:600;text-shadow:0 1px 3px #000}
+  .art a{position:relative;font-size:11.5px;color:var(--accent);margin-top:4px;text-decoration:none}
+  .art a:hover{text-decoration:underline}
+  .quote{margin:0;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--bg);display:flex;flex-direction:column}
+  .quote img{width:100%;aspect-ratio:16/10;object-fit:contain;background:#0b0d11;display:block}
+  .imgerr{aspect-ratio:16/10;display:grid;place-items:center;color:var(--muted);font-size:12px;background:#0b0d11;padding:12px;text-align:center}
+  .quote figcaption{padding:9px 11px;font-size:12px;display:flex;flex-direction:column;gap:2px}
+  .quote figcaption b{font-size:13px}
+  .quote figcaption span{color:var(--muted)}
+  .quote .src a{color:var(--accent);text-decoration:none}
+  .quote .src a:hover{text-decoration:underline}
+  .art .frame{position:absolute;top:12px;left:12px;font-size:10px;letter-spacing:.12em;color:#6d7686}
+  .peers{display:flex;flex-wrap:wrap;gap:8px}
+  .peers button{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:4px 12px 4px 4px;font-size:13px}
+  .peers button:hover{border-color:var(--accent)}
+  .peers .ico{width:24px;height:24px;font-size:11px}
+  .pgx{position:sticky;top:12px;float:right;margin:12px 12px 0 0;z-index:2;background:var(--panel);border:1px solid var(--line)}
+
+  @media (max-width:900px){
+    #page{width:100vw} #tree{width:calc(100vw - 24px)}
+    .filters,.brand small{display:none} .search input{width:150px}
+    .pg{padding:28px 22px 50px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><b>Concept Art Chronicle</b><small>コンセプトアートの歴史と、それを描いた人たち</small></div>
+  <div class="seg" id="mode">
+    <button data-m="works" class="on">作品で見る</button>
+    <button data-m="artists">アーティストで見る</button>
+  </div>
+  <div class="filters" id="filters">
+    <button class="chip" data-t="film"><i style="background:var(--film)"></i>映画</button>
+    <button class="chip" data-t="game"><i style="background:var(--game)"></i>ゲーム</button>
+    <button class="chip" data-t="anime"><i style="background:var(--anime)"></i>アニメ</button>
+  </div>
+  <div class="search">
+    <input id="q" placeholder="作品名・アーティスト名で検索" autocomplete="off">
+    <ul id="sug"></ul>
+  </div>
+</header>
+
+<div id="tl">
+  <div id="layer"></div>
+  <div class="hint" id="hint">マウスホイールで拡大・縮小、ドラッグで移動。拡大するほど多くの作品が現れます。</div>
+  <div class="zoomui"><button id="zin" title="拡大">＋</button><button id="zout" title="縮小">－</button><button id="zfit" title="全体" style="font-size:13px">全</button></div>
+</div>
+
+<aside id="tree"></aside>
+<section id="page"></section>
+
+<script src="data.js"></script>
+<script>
+(() => {
+const D = window.CA_DATA;
+const A = D.artists, W = D.works;
+const byId = Object.fromEntries(W.map(w => [w.id, w]));
+const TYPE = { film:{label:"映画", t:"🎬"}, game:{label:"ゲーム", t:"🎮"}, anime:{label:"アニメ", t:"✏️"} };
+
+// アーティストごとの参加作品を逆引き
+for (const k in A) { A[k].id = k; A[k].works = []; }
+for (const w of W) for (const c of w.credits) {
+  if (!A[c.a]) { console.warn("unknown artist", c.a); continue; }
+  A[c.a].works.push({ w, c });
+}
+for (const k in A) {
+  const a = A[k]; a.works.sort((x,y)=>x.w.year-y.w.year);
+  a.from = a.works.length ? a.works[0].w.year : a.born;
+  a.to   = a.works.length ? a.works[a.works.length-1].w.year : a.from;
+  a.imp  = Math.min(...a.works.map(x=>x.w.imp), 3) - (a.works.length >= 3 ? 1 : 0);
+}
+const ARTISTS = Object.values(A).filter(a => a.works.length);
+
+// ---------- state ----------
+const MIN = 1915, MAX = 2030;
+const st = { mode:"works", types:new Set(["film","game","anime"]), ppy:10, left:MIN, sel:null, selKind:null, page:null };
+const tl = document.getElementById("tl"), layer = document.getElementById("layer");
+const W_ = () => tl.clientWidth, H_ = () => tl.clientHeight;
+const x2y = x => st.left + x / st.ppy, y2x = y => (y - st.left) * st.ppy;
+// 右端の作品名・アーティスト名が見切れないよう、2030年の右に余白(px)を取る
+const PAD = 300;
+const minPpy = () => Math.max(1, W_() - PAD) / (MAX - MIN);
+function clampV(v){
+  v.ppy = Math.max(minPpy(), Math.min(400, v.ppy));
+  const maxLeft = MAX + PAD / v.ppy - W_() / v.ppy;
+  v.left = Math.max(MIN, Math.min(maxLeft, v.left));
+}
+// 滑らかなズーム：目標値 tg に向けて毎フレーム補間する
+const tg = { ppy: st.ppy, left: st.left, anchor: null };
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let anim = 0;
+function clamp(){ clampV(st); clampV(tg); }
+function sync(){ cancelAnimationFrame(anim); anim = 0; tg.ppy = st.ppy; tg.left = st.left; tg.anchor = null; }
+function animate(){
+  clampV(tg);
+  if (reduce){ st.ppy = tg.ppy; st.left = tg.left; draw(); return; }
+  if (anim) return;
+  const step = () => {
+    const k = 0.2;
+    st.ppy = Math.exp(Math.log(st.ppy) + (Math.log(tg.ppy) - Math.log(st.ppy)) * k);
+    if (tg.anchor) st.left = tg.anchor.y - tg.anchor.px / st.ppy; else st.left += (tg.left - st.left) * k;
+    const done = Math.abs(Math.log(tg.ppy / st.ppy)) < 0.002 && Math.abs(tg.left - st.left) * st.ppy < 0.5;
+    if (done){ st.ppy = tg.ppy; st.left = tg.left; }
+    clampV(st); render();
+    anim = done ? 0 : requestAnimationFrame(step);
+  };
+  anim = requestAnimationFrame(step);
+}
+function fit(){ tg.ppy = minPpy(); tg.left = MIN; tg.anchor = null; animate(); }
+function zoomAt(px, f){
+  const y = tg.left + px / tg.ppy;
+  tg.ppy *= f; clampV(tg);
+  tg.left = y - px / tg.ppy; clampV(tg);
+  tg.anchor = (Math.abs(tg.left - (y - px / tg.ppy)) < 1e-6) ? { y, px } : null;
+  animate();
+}
+function focusYear(y, ppy){ tg.ppy = Math.max(tg.ppy, ppy||40); clampV(tg); tg.left = y - (W_()*0.5)/tg.ppy; tg.anchor = null; animate(); }
+
+// ---------- helpers ----------
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c]));
+const initials = s => { const m = s.replace(/["“”(（].*?["“”)）]/g,"").trim().split(/\s+/); return (m.length>1 ? m[0][0]+m[m.length-1][0] : s.slice(0,2)).toUpperCase(); };
+const workIco = (w, cls="") => `<span class="ico ${w.type} ${cls}" data-t="${TYPE[w.type].t}">${esc(w.ja.replace(/^[「『]/,"")[0])}</span>`;
+const artIco  = a => `<span class="ico artist">${esc(initials(a.name))}</span>`;
+const textW = s => [...s].reduce((n,ch)=> n + (ch.charCodeAt(0) > 255 ? 13 : 7.2), 0);
+const yearsOf = a => a.born ? `${a.born}${a.died ? "–"+a.died : "–"}` : "";
+
+// ---------- drawing ----------
+let raf = 0;
+function draw(){ cancelAnimationFrame(raf); raf = requestAnimationFrame(render); }
+function render(){
+  const w = W_(), h = H_(), axisY = Math.round(h * 0.56);
+  const ppy = st.ppy, out = [];
+  // eras
+  for (const e of D.eras){
+    const x = y2x(e.from), x2 = y2x(e.to+1);
+    if (x2 < 0 || x > w) continue;
+    const vis = Math.min(x2, w) - Math.max(x, 0);
+    out.push(`<div class="era" style="left:${x}px;width:${x2-x}px">${vis > textW(e.label) + 24 ? `<span style="left:${Math.max(10,-x+10)}px">${esc(e.label)}</span>` : ""}</div>`);
+  }
+  out.push(`<div class="axis" style="top:${axisY}px;right:auto;width:${Math.max(0, y2x(MAX))}px"></div>`);
+  // ticks
+  const step = ppy > 60 ? 1 : ppy > 24 ? 5 : ppy > 9 ? 10 : 20;
+  const major = step === 1 ? 10 : step === 5 ? 10 : 50;
+  for (let y = Math.ceil(x2y(0)/step)*step; y <= Math.min(MAX, x2y(w)); y += step){
+    const isM = y % major === 0;
+    out.push(`<div class="tick ${isM?"major":""}" style="left:${y2x(y)}px;top:${axisY}px;height:${isM?12:7}px"><span>${(isM || step>=5 || ppy>=45 || y%5===0) ? y : ""}</span></div>`);
+  }
+  // events
+  for (const ev of D.events){
+    const x = y2x(ev.year + .5); if (x < -20 || x > w+20) continue;
+    out.push(`<div class="event" style="left:${x}px;top:${axisY+1}px" title="${ev.year}：${esc(ev.label)}"></div>`);
+  }
+  // 出来事ラベルは画面下の帯に2段で並べる
+  if (ppy > 14){
+    const rows = [-1e9, -1e9];
+    for (const ev of D.events){
+      const x = y2x(ev.year + .5), txt = `${ev.year} ${ev.label}`, tw = textW(txt) + 20;
+      if (x < -tw || x > w) continue;
+      const r = rows.findIndex(end => end < x - 6); if (r < 0) continue;
+      rows[r] = x + tw;
+      out.push(`<div class="evlbl" style="left:${x}px;top:${h - 62 + r*24}px">◆ ${esc(txt)}</div>`);
+    }
+  }
+  // items
+  const lim = ppy >= 30 ? 3 : ppy >= 14 ? 2 : 1;
+  const laneH = 42, upLanes = Math.max(1, Math.floor((axisY - 60) / laneH)), dnLanes = Math.max(1, Math.floor((h - axisY - 110) / laneH));
+  const lanes = []; for (let i=0;i<Math.max(upLanes,dnLanes);i++){ if(i<upLanes) lanes.push({d:-1,i,end:-1e9}); if(i<dnLanes) lanes.push({d:1,i,end:-1e9}); }
+  const rel = related();
+  let items;
+  if (st.mode === "works"){
+    items = W.filter(o => st.types.has(o.type)).map(o => ({ o, kind:"work", y:o.year, x:y2x(o.year+.5), lab:o.ja, imp:o.imp, wd: 46 + textW(o.ja) + textW(String(o.year)) + 16 }));
+  } else {
+    items = ARTISTS.filter(a => a.works.some(x => st.types.has(x.w.type))).map(a => ({ o:a, kind:"artist", y:a.from, x:y2x(a.from+.5), x2:y2x(a.to+.5), lab:a.ja, imp:Math.max(1,a.imp), wd: 40 + textW(a.ja) * 0.86 + textW(a.from===a.to? String(a.from) : a.from+"–"+a.to) + 18 }));
+  }
+  items.sort((a,b)=> a.imp-b.imp || a.x-b.x);
+  const shown = [];
+  for (const it of items){
+    if (it.x < -400 || it.x > w + 40) continue;
+    const selected = st.sel && it.o === st.sel;
+    if (it.imp > lim && !selected && !rel.has(it.o)) { out.push(`<div class="dot" style="left:${it.x}px;top:${axisY+1}px;background:${it.kind==="work"?`var(--${it.o.type})`:"var(--artist)"};opacity:.6"></div>`); continue; }
+    shown.push(it);
+  }
+  // 年順にレーンへ詰める（重なり回避）
+  shown.sort((a,b)=>a.x-b.x);
+  for (const it of shown){
+    const startX = it.x - 15;
+    const endX = Math.max(startX + it.wd, it.kind==="artist" ? it.x2 + 6 : 0);
+    const lane = lanes.find(l => l.end < startX);
+    if (!lane){ out.push(`<div class="dot" style="left:${it.x}px;top:${axisY+1}px;background:var(--muted)"></div>`); continue; }
+    lane.end = endX + 8;
+    const top = lane.d < 0 ? axisY - 44 - lane.i*laneH : axisY + 30 + lane.i*laneH;
+    const cy = top + 17;
+    const sTop = Math.min(cy, axisY), sH = Math.abs(cy - axisY);
+    out.push(`<div class="stem" style="left:${it.x}px;top:${sTop}px;height:${sH}px"></div>`);
+    out.push(`<div class="dot" style="left:${it.x}px;top:${axisY+1}px;background:${it.kind==="work"?`var(--${it.o.type})`:"var(--artist)"}"></div>`);
+    if (it.kind === "artist" && it.x2 > it.x) out.push(`<div class="span" style="left:${it.x}px;width:${it.x2-it.x}px;top:${cy-1}px"></div>`);
+    const cls = (st.sel === it.o ? " sel" : "") + (rel.size && st.sel !== it.o ? (rel.has(it.o) ? " rel" : " dim") : "");
+    const ico = it.kind === "work" ? workIco(it.o) : artIco(it.o);
+    const sub = it.kind === "work" ? it.o.year : (it.o.from === it.o.to ? it.o.from : `${it.o.from}–${it.o.to}`);
+    out.push(`<div class="item${it.kind==="artist"?" ar":""}${cls}" data-k="${it.kind}" data-id="${it.o.id}" style="left:${startX}px;top:${top}px">${ico}<span>${esc(it.lab)}</span><small>${sub}</small></div>`);
+  }
+  layer.innerHTML = out.join("");
+}
+
+// 選択中の作品／アーティストに関連する要素
+function related(){
+  const s = new Set(); if (!st.sel) return s;
+  if (st.selKind === "work") st.sel.credits.forEach(c => s.add(A[c.a]));
+  else st.sel.works.forEach(x => s.add(x.w));
+  return s;
+}
+
+// ---------- interactions ----------
+tl.addEventListener("wheel", e => { e.preventDefault(); const r = tl.getBoundingClientRect(); zoomAt(e.clientX - r.left, Math.exp(-Math.max(-150, Math.min(150, e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY)) * 0.0022)); hideHint(); }, { passive:false });
+let drag = null;
+tl.addEventListener("pointerdown", e => { if (e.target.closest(".item,.zoomui")) return; sync(); drag = { x:e.clientX, left:st.left, moved:false }; tl.classList.add("drag"); tl.setPointerCapture(e.pointerId); });
+tl.addEventListener("pointermove", e => { if (!drag) return; hideHint(); const dx = e.clientX - drag.x; if (Math.abs(dx) > 3) drag.moved = true; st.left = drag.left - dx / st.ppy; clampV(st); tg.left = st.left; draw(); });
+tl.addEventListener("pointerup", e => { if (drag && !drag.moved && !e.target.closest(".item")) closeAll(); drag = null; tl.classList.remove("drag"); });
+layer.addEventListener("click", e => {
+  const el = e.target.closest(".item"); if (!el) return;
+  if (el.dataset.k === "work") openWork(byId[el.dataset.id]); else { openArtistTree(A[el.dataset.id]); openPage(A[el.dataset.id]); }
+});
+document.getElementById("zin").onclick = () => zoomAt(W_()/2, 1.6);
+document.getElementById("zout").onclick = () => zoomAt(W_()/2, 1/1.6);
+document.getElementById("zfit").onclick = fit;
+function hideHint(){ document.getElementById("hint").style.opacity = 0; }
+window.addEventListener("resize", () => { sync(); clamp(); draw(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape"){ if (st.page) closePage(); else closeAll(); } });
+
+document.querySelectorAll("#mode button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#mode button").forEach(x => x.classList.toggle("on", x === b));
+  st.mode = b.dataset.m; draw();
+});
+document.querySelectorAll("#filters .chip").forEach(b => b.onclick = () => {
+  const t = b.dataset.t; if (st.types.has(t) && st.types.size > 1) st.types.delete(t); else st.types.add(t);
+  document.querySelectorAll("#filters .chip").forEach(x => x.classList.toggle("off", !st.types.has(x.dataset.t)));
+  draw();
+});
+
+// ---------- tree ----------
+const tree = document.getElementById("tree");
+function openWork(w){
+  st.sel = w; st.selKind = "work";
+  tree.innerHTML = `<button class="x" data-close>×</button>
+    <div class="root">${workIco(w)}<div><h2>${esc(w.ja)}</h2><div class="sub">${esc(w.title)} ・ ${w.year} ・ ${TYPE[w.type].label}</div><p>${esc(w.desc||"")}</p></div></div>
+    <div class="tree-label">メインのコンセプトアートを手がけたアーティスト</div>
+    <ul class="branches">${w.credits.map(c => { const a = A[c.a]; return `<li><button class="node${st.page===a?" sel":""}" data-a="${a.id}">${artIco(a)}<span><b>${esc(a.ja)}</b><small>${esc(c.role)}</small></span><span class="arrow">›</span></button></li>`; }).join("")}</ul>`;
+  tree.classList.add("open"); draw();
+}
+function openArtistTree(a){
+  st.sel = a; st.selKind = "artist";
+  tree.innerHTML = `<button class="x" data-close>×</button>
+    <div class="root link" data-a="${a.id}">${artIco(a)}<div><h2>${esc(a.ja)}</h2><div class="sub">${esc(a.name)}${a.born?" ・ "+yearsOf(a):""}</div><p>アーティストページを開く ›</p></div></div>
+    <div class="tree-label">関わった作品</div>
+    <ul class="branches">${a.works.map(({w,c}) => `<li><button class="node" data-w="${w.id}">${workIco(w)}<span><b>${esc(w.ja)}</b><small>${w.year} ・ ${esc(c.role)}</small></span><span class="arrow">›</span></button></li>`).join("")}</ul>`;
+  tree.classList.add("open"); draw();
+}
+tree.addEventListener("click", e => {
+  if (e.target.closest("[data-close]")) return closeAll();
+  const n = e.target.closest("[data-a],[data-w]"); if (!n) return;
+  if (n.dataset.a){ openPage(A[n.dataset.a]); tree.querySelectorAll(".node").forEach(x => x.classList.toggle("sel", x === n)); }
+  else { const w = byId[n.dataset.w]; openWork(w); focusYear(w.year); }
+});
+function closeAll(){ st.sel = null; tree.classList.remove("open"); closePage(); draw(); }
+
+// ---------- artist page ----------
+const page = document.getElementById("page");
+function linkList(a){
+  const L = a.links || {}, q = encodeURIComponent(a.name.replace(/\s*\(.*?\)|["“”]/g,""));
+  const out = [];
+  if (L.site)       out.push(["公式サイト", L.site, true]);
+  if (L.x)          out.push(["X", L.x, true]);
+  if (L.instagram)  out.push(["Instagram", L.instagram, true]);
+  if (L.artstation) out.push(["ArtStation", L.artstation, true]);
+  if (!L.artstation) out.push(["ArtStation", `https://www.artstation.com/search?sort_by=relevance&query=${q}`, false]);
+  if (!L.x)          out.push(["X", `https://x.com/search?q=${q}&f=user`, false]);
+  if (!L.instagram)  out.push(["Instagram", `https://www.google.com/search?q=${q}+instagram`, false]);
+  out.push(["Wikipedia", `https://ja.wikipedia.org/w/index.php?search=${encodeURIComponent(a.ja)}`, false]);
+  return out.map(([l,u,off]) => `<a href="${esc(u)}" target="_blank" rel="noopener" class="${off?"official":""}">${l}<em>${off?"公式":"検索"}</em></a>`).join("");
+}
+function openPage(a){
+  st.page = a;
+  const peers = new Map();
+  a.works.forEach(({w}) => w.credits.forEach(c => { if (c.a !== a.id) peers.set(c.a, A[c.a]); }));
+  page.innerHTML = `<button class="x pgx" data-close>×</button><div class="pg">
+    <div class="pg-head">${artIco(a)}<div><h1>${esc(a.ja)}</h1><div class="en">${esc(a.name)}</div><div class="meta">${[yearsOf(a), a.country].filter(Boolean).map(esc).join(" ・ ")}</div></div></div>
+    <h3>SNS ・ ホームページ</h3>
+    <div class="links">${linkList(a)}</div>
+    <div class="note">「公式」は確認済みのリンク、「検索」は名前から作った検索リンクです。公式アカウントが分かったら data.js の links に追記してください。${a.died?"故人のため、本人のSNSは存在しない場合があります。":""}</div>
+    <h3>プロフィール</h3>
+    <div class="bio">${esc(a.bio||"")}</div>
+    <h3>関わった作品とコンセプトアート</h3>
+    ${a.works.map(({w,c}) => `<div class="wk"><div class="wk-h" data-w="${w.id}">${workIco(w)}<div><b>${esc(w.ja)}</b><small>${esc(w.title)} ・ ${w.year} ・ ${TYPE[w.type].label}</small></div><span class="role">${esc(c.role)}</span></div>
+      <div class="gal">${(c.pieces||[]).map(p => { const t = typeof p === "string" ? p : p.title, img = typeof p === "object" && p.img;
+        const q = encodeURIComponent(`${w.title} ${a.name.replace(/\s*\(.*?\)|["“”]/g,"")} concept art ${t}`);
+        if (img){
+          const src = p.source || "出典未記入", su = p.sourceUrl;
+          return `<figure class="quote"><img src="${esc(img)}" alt="${esc(t)}（${esc(a.ja)}／${esc(w.ja)}）" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'imgerr',textContent:'画像を読み込めませんでした（引用元で見られます）'}))">
+            <figcaption><b>${esc(t)}</b><span>${esc(a.ja)}『${esc(w.ja)}』${w.year}</span><span class="src">引用元：${su ? `<a href="${esc(su)}" target="_blank" rel="noopener">${esc(src)} ↗</a>` : esc(src)}</span></figcaption></figure>`;
+        }
+        return `<div class="art"><span class="frame">CONCEPT ART</span><span class="cap">${esc(t)}</span><a href="https://www.google.com/search?tbm=isch&q=${q}" target="_blank" rel="noopener">画像を検索 ↗</a></div>`; }).join("")}</div></div>`).join("")}
+    ${peers.size ? `<h3>同じ作品に関わったアーティスト</h3><div class="peers">${[...peers.values()].map(p => `<button data-a="${p.id}">${artIco(p)}${esc(p.ja)}</button>`).join("")}</div>` : ""}
+  </div>`;
+  page.classList.add("open"); page.scrollTop = 0;
+  draw();
+}
+function closePage(){ st.page = null; page.classList.remove("open"); tree.querySelectorAll(".node").forEach(x => x.classList.remove("sel")); }
+page.addEventListener("click", e => {
+  if (e.target.closest("[data-close]")) return closePage();
+  const p = e.target.closest(".peers [data-a]"); if (p) return openPage(A[p.dataset.a]);
+  const wk = e.target.closest("[data-w]"); if (wk){ const w = byId[wk.dataset.w]; openWork(w); focusYear(w.year); }
+});
+
+// ---------- search ----------
+const q = document.getElementById("q"), sug = document.getElementById("sug");
+const idx = [
+  ...W.map(w => ({ k:"work", o:w, s:(w.ja+" "+w.title).toLowerCase(), html:`${workIco(w)}${esc(w.ja)}<small>${w.year}</small>` })),
+  ...ARTISTS.map(a => ({ k:"artist", o:a, s:(a.ja+" "+a.name).toLowerCase(), html:`${artIco(a)}${esc(a.ja)}<small>アーティスト</small>` })),
+];
+let hits = [], hl = 0;
+function showSug(){
+  const v = q.value.trim().toLowerCase(); hl = 0;
+  hits = v ? idx.filter(x => x.s.includes(v)).slice(0, 12) : [];
+  sug.innerHTML = hits.map((h,i) => `<li data-i="${i}" class="${i===hl?"hl":""}">${h.html}</li>`).join("");
+  sug.style.display = hits.length ? "block" : "none";
+}
+function pick(h){
+  sug.style.display = "none"; q.value = ""; q.blur();
+  if (h.k === "work"){ if (!st.types.has(h.o.type)) document.querySelector(`.chip[data-t="${h.o.type}"]`).click(); openWork(h.o); focusYear(h.o.year, 40); }
+  else { if (st.mode !== "artists") document.querySelector('#mode [data-m="artists"]').click(); openArtistTree(h.o); openPage(h.o); focusYear(h.o.from, 40); }
+}
+q.addEventListener("input", showSug);
+q.addEventListener("keydown", e => {
+  if (e.key === "ArrowDown"){ hl = Math.min(hits.length-1, hl+1); e.preventDefault(); }
+  else if (e.key === "ArrowUp"){ hl = Math.max(0, hl-1); e.preventDefault(); }
+  else if (e.key === "Enter" && hits[hl]) return pick(hits[hl]);
+  else return;
+  sug.querySelectorAll("li").forEach((li,i)=>li.classList.toggle("hl", i===hl));
+});
+sug.addEventListener("mousedown", e => { const li = e.target.closest("li"); if (li) pick(hits[+li.dataset.i]); });
+q.addEventListener("blur", () => setTimeout(() => sug.style.display = "none", 120));
+
+st.ppy = minPpy(); st.left = MIN; clampV(st); sync(); draw();
+})();
+</script>
+</body>
+</html>
