@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Concept Art Chronicle｜コンセプトアート史タイムライン</title>
 <meta name="claude:search" content="ゲームと映画のコンセプトアートの歴史を年表で見るインタラクティブなサイト。ホイールで拡大すると作品名とアイコンが現れ、作品をクリックすると担当したコンセプトアーティストがツリー表示される。アーティストページにはSNS・ホームページへのリンクと参加作品が並び、作品とアーティストの表示モードを切り替えられる。暗い背景の横長タイムライン。">
 <style>
@@ -176,16 +176,45 @@
   .peers .ico{width:24px;height:24px;font-size:11px}
   .pgx{position:sticky;top:12px;float:right;margin:12px 12px 0 0;z-index:2;background:var(--panel);border:1px solid var(--line)}
 
+  .bar{display:flex;gap:16px;align-items:center;min-width:0}
+  #tl{touch-action:none}
   @media (max-width:900px){
     #page{width:100vw} #tree{width:calc(100vw - 24px)}
-    .filters,.brand small{display:none} .search input{width:150px}
+    .brand small{display:none} .search input{width:150px}
     .pg{padding:28px 22px 50px}
+  }
+  /* ---------- smartphone ---------- */
+  @media (max-width:700px){
+    :root{--hdr:92px}
+    header{flex-wrap:wrap;align-content:center;gap:8px 10px;padding:8px 12px}
+    .brand{margin-right:0;flex:1;min-width:0}
+    .brand b{font-size:16px}
+    .search input{width:150px;padding:6px 12px}
+    .search ul{position:fixed;left:12px;right:12px;top:calc(var(--hdr) - 4px);width:auto;max-height:55vh}
+    .bar{order:3;width:100%;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+    .bar::-webkit-scrollbar{display:none}
+    .seg{flex:none}
+    .seg button{padding:6px 11px;font-size:12.5px;white-space:nowrap}
+    .filters{flex:none}
+    .chip{white-space:nowrap;padding:6px 10px}
+    #tree{top:calc(var(--hdr) + 8px);left:8px;width:calc(100vw - 16px);max-height:calc(100% - var(--hdr) - 16px);padding:14px 14px 18px}
+    .pg{padding:22px 16px 48px}
+    .pg-head{gap:14px}
+    .pg-head .ico{width:56px;height:56px;font-size:22px}
+    .pg h1{font-size:23px}
+    .wk{padding:14px}
+    .wk-h{flex-wrap:wrap}
+    .wk-h .role{margin-left:0}
+    .gal{grid-template-columns:minmax(0,1fr)}
+    .hint{left:10px;right:70px;bottom:12px}
+    .item{font-size:12px}
   }
 </style>
 </head>
 <body>
 <header>
   <div class="brand"><b>Concept Art Chronicle</b><small>コンセプトアートの歴史と、それを描いた人たち</small></div>
+  <div class="bar">
   <div class="seg" id="mode">
     <button data-m="works" class="on">作品で見る</button>
     <button data-m="artists">アーティストで見る</button>
@@ -196,6 +225,7 @@
     <button class="chip" data-t="game"><i style="background:var(--game)"></i>ゲーム</button>
     <button class="chip" data-t="anime"><i style="background:var(--anime)"></i>アニメ</button>
     <button class="chip" id="allbtn" title="ズームに関係なく、すべての作品名を表示します">全作品を表示</button>
+  </div>
   </div>
   <div class="search">
     <input id="q" placeholder="作品名・アーティスト名で検索" autocomplete="off">
@@ -213,8 +243,8 @@
 <aside id="tree"></aside>
 <section id="page"></section>
 
-<script src="data.js?v=9"></script>
-<script src="extra.js?v=10"></script>
+<script src="data.js?v=11"></script>
+<script src="extra.js?v=11"></script>
 <script>
 (() => {
 const D = window.CA_DATA;
@@ -258,11 +288,11 @@ const tl = document.getElementById("tl"), layer = document.getElementById("layer
 const W_ = () => tl.clientWidth, H_ = () => tl.clientHeight;
 const x2y = x => st.left + x / st.ppy, y2x = y => (y - st.left) * st.ppy;
 // 右端の作品名・アーティスト名が見切れないよう、2030年の右に余白(px)を取る
-const PAD = 300;
-const minPpy = () => Math.max(1, W_() - PAD) / (MAX - MIN);
+const PAD_ = () => Math.min(300, Math.round(W_() * 0.25));
+const minPpy = () => Math.max(1, W_() - PAD_()) / (MAX - MIN);
 function clampV(v){
   v.ppy = Math.max(minPpy(), Math.min(400, v.ppy));
-  const maxLeft = MAX + PAD / v.ppy - W_() / v.ppy;
+  const maxLeft = MAX + PAD_() / v.ppy - W_() / v.ppy;
   v.left = Math.max(MIN, Math.min(maxLeft, v.left));
 }
 // 滑らかなズーム：目標値 tg に向けて毎フレーム補間する
@@ -428,9 +458,40 @@ function related(){
 // ---------- interactions ----------
 tl.addEventListener("wheel", e => { e.preventDefault(); const r = tl.getBoundingClientRect(); zoomAt(e.clientX - r.left, Math.exp(-Math.max(-150, Math.min(150, e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY)) * 0.0022)); hideHint(); }, { passive:false });
 let drag = null;
-tl.addEventListener("pointerdown", e => { if (e.target.closest(".item,.zoomui")) return; sync(); drag = { x:e.clientX, y:e.clientY, top:tl.scrollTop, left:st.left, moved:false }; tl.classList.add("drag"); tl.setPointerCapture(e.pointerId); });
-tl.addEventListener("pointermove", e => { if (!drag) return; hideHint(); const dx = e.clientX - drag.x; if (Math.abs(dx) > 3) drag.moved = true; st.left = drag.left - dx / st.ppy; clampV(st); tg.left = st.left; if (tl.classList.contains("tall")) tl.scrollTop = drag.top - (e.clientY - drag.y); draw(); });
-tl.addEventListener("pointerup", e => { if (drag && !drag.moved && !e.target.closest(".item")) closeAll(); drag = null; tl.classList.remove("drag"); });
+const pts = new Map(); let pinch = null;
+function startPinch(){
+  const [a,b] = [...pts.values()], r = tl.getBoundingClientRect();
+  const mid = (a.x + b.x) / 2 - r.left;
+  pinch = { d: Math.hypot(a.x-b.x, a.y-b.y) || 1, ppy: st.ppy, y: st.left + mid / st.ppy };
+  drag = null; tl.classList.remove("drag");
+}
+tl.addEventListener("pointerdown", e => {
+  if (e.target.closest(".item,.zoomui")) return;
+  sync(); pts.set(e.pointerId, { x:e.clientX, y:e.clientY });
+  try { tl.setPointerCapture(e.pointerId); } catch(_){}
+  if (pts.size === 2){ startPinch(); return; }
+  if (pts.size === 1){ drag = { x:e.clientX, y:e.clientY, top:tl.scrollTop, left:st.left, moved:false }; tl.classList.add("drag"); }
+});
+tl.addEventListener("pointermove", e => {
+  if (pts.has(e.pointerId)) pts.set(e.pointerId, { x:e.clientX, y:e.clientY });
+  if (pinch && pts.size >= 2){
+    hideHint();
+    const [a,b] = [...pts.values()], r = tl.getBoundingClientRect();
+    const mid = (a.x + b.x) / 2 - r.left;
+    st.ppy = pinch.ppy * (Math.hypot(a.x-b.x, a.y-b.y) / pinch.d);
+    clampV(st); st.left = pinch.y - mid / st.ppy; clampV(st); tg.ppy = st.ppy; tg.left = st.left;
+    render(); return;
+  }
+  if (!drag) return; hideHint(); const dx = e.clientX - drag.x; if (Math.abs(dx) > 3 || Math.abs(e.clientY - drag.y) > 3) drag.moved = true; st.left = drag.left - dx / st.ppy; clampV(st); tg.left = st.left; if (tl.classList.contains("tall")) tl.scrollTop = drag.top - (e.clientY - drag.y); draw();
+});
+function endPtr(e){
+  pts.delete(e.pointerId);
+  if (pinch){ if (pts.size < 2){ pinch = null; drag = null; tl.classList.remove("drag"); draw(); } return; }
+  if (e.type === "pointerup" && drag && !drag.moved && !e.target.closest(".item")) closeAll();
+  drag = null; tl.classList.remove("drag");
+}
+tl.addEventListener("pointerup", endPtr);
+tl.addEventListener("pointercancel", endPtr);
 layer.addEventListener("click", e => {
   const el = e.target.closest(".item"); if (!el) return;
   if (el.dataset.k === "work") openWork(byId[el.dataset.id]); else { openArtistTree(A[el.dataset.id]); openPage(A[el.dataset.id]); }
@@ -438,6 +499,8 @@ layer.addEventListener("click", e => {
 document.getElementById("zin").onclick = () => zoomAt(W_()/2, 1.6);
 document.getElementById("zout").onclick = () => zoomAt(W_()/2, 1/1.6);
 document.getElementById("zfit").onclick = fit;
+if (matchMedia("(pointer:coarse)").matches) document.getElementById("hint").textContent = "2本指でピンチして拡大・縮小、スワイプで移動。拡大するほど多くの作品が現れます。";
+["gesturestart","gesturechange"].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive:false }));
 function hideHint(){ document.getElementById("hint").style.opacity = 0; }
 window.addEventListener("resize", () => { sync(); clamp(); draw(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape"){ if (st.page) closePage(); else closeAll(); } });
