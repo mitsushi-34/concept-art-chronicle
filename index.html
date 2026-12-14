@@ -90,6 +90,17 @@
   .ls{max-width:1240px;margin:0 auto;padding:32px 24px 60px;display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:40px}
   .ls h2{font-size:22px;margin:0 0 4px}
   .ls .lead{color:var(--muted);font-size:13px;margin:0 0 18px}
+  .ab{max-width:820px;margin:0 auto;padding:32px 24px 80px;font-size:15px;line-height:1.85}
+  .ab h2{font-size:24px;margin:0 0 6px}
+  .ab h3{font-size:17px;margin:30px 0 8px;padding-left:10px;border-left:4px solid var(--accent)}
+  .ab ul,.ab ol{margin:6px 0;padding-left:1.4em}
+  .ab li{margin:4px 0}
+  .ab .lead{color:var(--muted);font-size:13px;margin:0 0 18px}
+  .ab .note{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:12px 0}
+  .ab table{border-collapse:collapse;margin:8px 0;font-size:14px}
+  .ab td,.ab th{border:1px solid var(--line);padding:6px 10px;text-align:left}
+  .ab th{background:var(--panel)}
+  .ab td:last-child,.ab th:last-child{white-space:nowrap;text-align:right}
   .ls h4{font-size:13px;color:var(--accent);margin:22px 0 6px;letter-spacing:.06em}
   .ls ul{list-style:none;margin:0;padding:0}
   .ls li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:1.5}
@@ -236,6 +247,7 @@
     <button data-m="works" class="on">作品で見る</button>
     <button data-m="artists">アーティストで見る</button>
     <button data-m="list">一覧</button>
+    <button data-m="about">このサイトについて</button>
   </div>
   <div class="filters" id="filters">
     <button class="chip" data-t="film"><i style="background:var(--film)"></i>映画</button>
@@ -576,9 +588,9 @@ expBtn.onclick = () => {
 setDens(densEl.value);
 function setMode(m){
   document.querySelectorAll("#mode button").forEach(x => x.classList.toggle("on", x.dataset.m === m));
-  if (m === "list"){ renderList(); listEl.classList.add("open"); tree.classList.remove("open"); }
+  if (m === "list" || m === "about"){ m === "list" ? renderList() : renderAbout(); listEl.classList.add("open"); tree.classList.remove("open"); listEl.scrollTop = 0; }
   else { listEl.classList.remove("open"); st.mode = m; draw(); }
-  try { history.replaceState(null, "", m === "list" ? "#list" : location.pathname + location.search); } catch(e){}
+  try { history.replaceState(null, "", m === "list" || m === "about" ? "#" + m : location.pathname + location.search); } catch(e){}
 }
 document.querySelectorAll("#mode button").forEach(b => b.onclick = () => setMode(b.dataset.m));
 document.querySelectorAll("#filters .chip[data-t]").forEach(b => b.onclick = () => {
@@ -603,6 +615,52 @@ function renderList(){
     <div class="alist"><h2>アーティスト一覧</h2><p class="lead">${arts.length}人。名前をクリックするとアーティストページが開きます。</p>
       <ul>${arts.map(a => `<li><span>${aLink(a)}<span class="en">${esc(a.name)}</span></span><span class="who">${a.works.map(x => wLink(x.w)).join("、")}</span></li>`).join("")}</ul>
     </div></div>`;
+}
+function renderAbout(){
+  const n = W.length, na = ARTISTS.length, old = W.filter(w => w.year < 1981).length;
+  const src = {base:0, as:0, wd:0, wp:0};
+  W.forEach(w => { const r = w.ref || ""; if (!r) src.base++; else if (r.includes("artstation")) src.as++; else if (r.includes("wikidata")) src.wd++; else if (r.includes("wikipedia")) src.wp++; else src.base++; });
+  const ni = W.reduce((s,w) => s + w.credits.reduce((t,c) => t + c.pieces.filter(p => p.img).length, 0), 0);
+  listEl.innerHTML = `<div class="ab">
+  <h2>このサイトについて</h2>
+  <p class="lead">Concept Art Chronicle は、映画・アニメ・ゲームのコンセプトアートの歴史と、それを描いてきた人たちを年表でたどるサイトです。コンセプトアーティストという仕事を知ってもらうきっかけになることを目指しています。</p>
+  <p>現在 <b>${n}作品・${na}人</b>（引用画像 ${ni}点）を掲載しています。</p>
+
+  <h3>作品の選定基準</h3>
+  <p>このサイトは「歴史的に重要な作品を厳選したリスト」ではなく、<b>「誰がコンセプトアート・美術・キャラクターデザインを担当したか確認できる作品」</b>を集めたものです。作品は次の経路で収録しています。</p>
+  <table>
+    <tr><th>経路</th><th>内容</th><th>件数</th></tr>
+    <tr><td>手選びの代表作</td><td>『メトロポリス』『スター・ウォーズ』『ブレードランナー』『FFVII』など、コンセプトアート史で必ず語られる作品</td><td>${src.base}</td></tr>
+    <tr><td>ArtStation Magazine「Art Blast」</td><td>スタジオ公認の特集記事で、アーティスト名と作品画像がそろっているもの</td><td>${src.as}</td></tr>
+    <tr><td>Wikidata</td><td>プロダクションデザイナー・美術監督・キャラクターデザイン等のクレジットが登録されている作品</td><td>${src.wd}</td></tr>
+    <tr><td>Wikipedia（英語版）</td><td>主に1980年以前の作品で、記事中に美術・デザイン担当者の記述があるもの</td><td>${src.wp}</td></tr>
+  </table>
+  <p>追加した作品には、作品ページに「クレジット出典」としてリンクを付けています。</p>
+
+  <h3>タイムラインに表示する順番</h3>
+  <p>ヘッダーの「表示数」で、重要度の高い順に表示する作品数を切り替えられます。重要度は次の順で決めています。</p>
+  <ol>
+    <li>コンセプトアート史の代表作として手で選んだ作品（約${KEY.size}件）を最優先</li>
+    <li>Wikipedia が何言語で記事を持っているか（知名度の目安）</li>
+    <li>掲載している引用画像とクレジットの多さ</li>
+  </ol>
+
+  <h3>この基準の限界</h3>
+  <ul>
+    <li>有名な作品でも、担当者のクレジットが公開されていないものは載っていません。特に日本のゲームは個人名が出にくいため、少なめになっています。</li>
+    <li>画像は ArtStation の特集記事が中心のため、2010年代以降の欧米ゲームに偏っています。</li>
+    <li>「担当者が分かる」ことと「歴史的に重要」であることは同じではないため、比較的マイナーな作品も含まれます。</li>
+    <li>1980年以前の作品が少ないのは、当時は「コンセプトアーティスト」という職名が一般的でなく、美術監督やプロダクションデザイナーとしてクレジットされていたためでもあります。</li>
+  </ul>
+
+  <h3>画像とクレジットについて</h3>
+  <ul>
+    <li>画像は作品・アーティストを紹介するための引用です。著作権は各権利者に帰属します。画像はアーティスト本人のサイトや ArtStation、公式Wiki などクレジットが明記された公開元から直接表示し、必ず引用元を併記しています。</li>
+    <li>手選びの代表作のクレジットは一般的な資料にもとづいており、まだすべてを出典で確認できていません。誤りに気づいた場合はご連絡ください。</li>
+    <li>アーティストのSNS・ホームページは、公式のものが見つからない場合は検索リンクを表示しています。</li>
+  </ul>
+  <p class="lead">データ出典：ArtStation Magazine、Wikidata（CC0）、Wikipedia、各アーティストの公式サイト</p>
+  </div>`;
 }
 listEl.addEventListener("click", e => {
   const l = e.target.closest("[data-a],[data-w]"); if (!l) return;
@@ -728,6 +786,7 @@ q.addEventListener("blur", () => setTimeout(() => sug.style.display = "none", 12
 
 st.ppy = minPpy(); st.left = MIN; clampV(st); sync(); draw();
 if (location.hash === "#list") setMode("list");
+else if (location.hash === "#about") setMode("about");
 })();
 </script>
 </body>
