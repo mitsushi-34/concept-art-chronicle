@@ -194,7 +194,7 @@
     .pg{padding:28px 22px 50px}
   }
   /* ---------- narrow screens: 2-row header ---------- */
-  @media (max-width:1180px){
+  @media (max-width:1440px){
     :root{--hdr:92px}
     header{flex-wrap:wrap;align-content:center;gap:8px 10px;padding:8px 12px}
     .brand{margin-right:0;flex:1;min-width:0}
@@ -374,6 +374,7 @@ function draw(){ cancelAnimationFrame(raf); raf = requestAnimationFrame(render);
 const MORE = {};
 function render(){
   const w = W_(), h = H_(), ppy = st.ppy, out = [];
+  const wx = y => (y - MIN) * ppy, off = (st.left - MIN) * ppy, vis = (a, b) => b - off > -40 && a - off < w + 40;
   // ---- 作品／アーティストの配置を先に決める ----
   // 引きで見るときは文字を半分にし、表示する作品数を増やす
   const sc = ppy >= 30 ? 1 : ppy >= 14 ? 0.75 : 0.5;
@@ -391,15 +392,16 @@ function render(){
     : (it.o.works.filter(x => x.w.type === "game").length * 2 > it.o.works.length ? 1 : -1);
   let items;
   if (st.mode === "works"){
-    items = W.filter(o => st.types.has(o.type)).map(o => ({ o, kind:"work", x:y2x(o.year+.5), lab:o.ja, imp:o.imp, wd: (46 + textW(o.ja) + textW(String(o.year)) + 16) * sc }));
+    items = W.filter(o => st.types.has(o.type)).map(o => ({ o, kind:"work", x:wx(o.year+.5), lab:o.ja, imp:o.imp, wd: (46 + textW(o.ja) + textW(String(o.year)) + 16) * sc }));
   } else {
-    items = ARTISTS.filter(a => a.works.some(x => st.types.has(x.w.type))).map(a => ({ o:a, kind:"artist", x:y2x(a.from+.5), x2:y2x(a.to+.5), lab:a.ja, imp:Math.max(1,a.imp), wd: (40 + textW(a.ja) * 0.86 + textW(a.from===a.to? String(a.from) : a.from+"–"+a.to) + 18) * sc }));
+    items = ARTISTS.filter(a => a.works.some(x => st.types.has(x.w.type))).map(a => ({ o:a, kind:"artist", x:wx(a.from+.5), x2:wx(a.to+.5), lab:a.ja, imp:Math.max(1,a.imp), wd: (40 + textW(a.ja) * 0.86 + textW(a.from===a.to? String(a.from) : a.from+"–"+a.to) + 18) * sc }));
   }
+  // 配置は画面の位置に関係なく「全作品」を基準に計算する（横移動で段が入れ替わらないように）。
+  // x は1915年を0としたワールド座標。描画時に横スクロール量 off を引く。
   const dots = [], placed = [];
   for (const k in MORE) delete MORE[k];
   const shown = [];
   for (const it of items){
-    if (it.x < -400 || it.x > w + 40) continue;
     it.side = sideOf(it);
     if (it.o.rank >= (it.kind === "work" ? nW : nA) && st.sel !== it.o && !rel.has(it.o)) continue;
     shown.push(it);
@@ -426,7 +428,7 @@ function render(){
     for (; k < g.length; k++){
       const lane = i + k;
       if (lane >= max || (lane === max - 1 && g.length - k > 1)) break;
-      put(lane, iv[k]); placed.push({ it: g[k], i: lane, startX: iv[k][0] });
+      put(lane, iv[k]); placed.push({ it: g[k], i: lane, startX: iv[k][0], end: iv[k][1] });
     }
     if (k < g.length){
       // 入りきらない作品は「＋N」のバッジにまとめ、タップでその年の一覧を開く
@@ -435,7 +437,7 @@ function render(){
       let bl = -1;
       for (let j = Math.min(i + k, max - 1); j >= 0; j--) if (free(L, j, bx, bx + bw)) { bl = j; break; }
       if (bl < 0) rest.forEach(it => dots.push(it));
-      else { put(bl, [bx, bx + bw]); MORE[key] = g; placed.push({ more: rest.length, key, it: g[0], i: bl, startX: bx }); }
+      else { put(bl, [bx, bx + bw]); MORE[key] = g; placed.push({ more: rest.length, key, it: g[0], i: bl, startX: bx, end: bx + bw }); }
     }
   });
   const upN = lanes["-1"].length, dnN = lanes["1"].length;
@@ -478,15 +480,17 @@ function render(){
     }
   }
   // 表示しきれないものは軸上の点だけ
-  for (const it of dots) out.push(`<div class="dot" style="left:${it.x}px;top:${axisY+1}px;background:${it.kind==="work"?`var(--${it.o.type})`:"var(--artist)"};opacity:.6"></div>`);
-  for (const { it, i, startX, more, key } of placed){
+  for (const it of dots) if (vis(it.x, it.x)) out.push(`<div class="dot" style="left:${it.x - off}px;top:${axisY+1}px;background:${it.kind==="work"?`var(--${it.o.type})`:"var(--artist)"};opacity:.6"></div>`);
+  for (const { it, i, startX: sx, more, key, end } of placed){
+    if (!vis(sx, end)) continue;
+    const startX = sx - off, X = it.x - off, X2 = (it.x2 ?? it.x) - off;
     const top = it.side < 0 ? axisY - 44*sc - i*laneH : axisY + 30*sc + i*laneH;
     if (more){ out.push(`<div class="item more" data-k="more" data-key="${key}" style="left:${startX}px;top:${top}px" title="この年のほかの作品を見る">+${more} 件</div>`); continue; }
     const cy = top + 17 * sc;
     const sTop = Math.min(cy, axisY), sH = Math.abs(cy - axisY);
-    out.push(`<div class="stem" style="left:${it.x}px;top:${sTop}px;height:${sH}px"></div>`);
-    out.push(`<div class="dot" style="left:${it.x}px;top:${axisY+1}px;background:${it.kind==="work"?`var(--${it.o.type})`:"var(--artist)"}"></div>`);
-    if (it.kind === "artist" && it.x2 > it.x) out.push(`<div class="span" style="left:${it.x}px;width:${it.x2-it.x}px;top:${cy-1}px"></div>`);
+    out.push(`<div class="stem" style="left:${X}px;top:${sTop}px;height:${sH}px"></div>`);
+    out.push(`<div class="dot" style="left:${X}px;top:${axisY+1}px;background:${it.kind==="work"?`var(--${it.o.type})`:"var(--artist)"}"></div>`);
+    if (it.kind === "artist" && X2 > X) out.push(`<div class="span" style="left:${X}px;width:${X2-X}px;top:${cy-1}px"></div>`);
     const cls = (st.sel === it.o ? " sel" : "") + (rel.size && st.sel !== it.o ? (rel.has(it.o) ? " rel" : " dim") : "");
     const ico = it.kind === "work" ? workIco(it.o) : artIco(it.o);
     const sub = it.kind === "work" ? it.o.year : (it.o.from === it.o.to ? it.o.from : `${it.o.from}–${it.o.to}`);
