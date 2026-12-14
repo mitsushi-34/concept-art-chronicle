@@ -176,10 +176,14 @@
   .peers .ico{width:24px;height:24px;font-size:11px}
   .pgx{position:sticky;top:12px;float:right;margin:12px 12px 0 0;z-index:2;background:var(--panel);border:1px solid var(--line)}
 
-  .bar{display:flex;gap:16px;align-items:center;min-width:0}
+  .bar{display:flex;gap:12px;align-items:center;min-width:0;flex:1 1 auto;overflow-x:auto;scrollbar-width:none}
+  .bar::-webkit-scrollbar{display:none}
+  .seg,.filters{flex:none}
+  .seg button,.chip{white-space:nowrap}
+  @media (max-width:1350px){.brand small{display:none}}
   .dens{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:12px;color:var(--muted);white-space:nowrap;flex:none}
-  .dens input{width:110px;accent-color:var(--accent);margin:0}
-  .dens b{color:var(--text);font-weight:700;min-width:7.5em}
+  .dens input{width:90px;accent-color:var(--accent);margin:0}
+  .dens b{color:var(--text);font-weight:700;min-width:6.8em}
   .item.more{padding:4px 10px;font-weight:700;color:var(--accent);border-style:dashed;border-color:#6b5a35}
   .item.more:hover{background:#2a2417}
   .ylist{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
@@ -188,6 +192,13 @@
     #page{width:100vw} #tree{width:calc(100vw - 24px)}
     .brand small{display:none} .search input{width:150px}
     .pg{padding:28px 22px 50px}
+  }
+  /* ---------- narrow screens: 2-row header ---------- */
+  @media (max-width:1180px){
+    :root{--hdr:92px}
+    header{flex-wrap:wrap;align-content:center;gap:8px 10px;padding:8px 12px}
+    .brand{margin-right:0;flex:1;min-width:0}
+    .bar{order:3;width:100%;gap:8px;padding-bottom:2px}
   }
   /* ---------- smartphone ---------- */
   @media (max-width:700px){
@@ -231,6 +242,7 @@
     <button class="chip" data-t="game"><i style="background:var(--game)"></i>ゲーム</button>
     <button class="chip" data-t="anime"><i style="background:var(--anime)"></i>アニメ</button>
     <label class="dens" title="歴史上の重要度が高い順に、表示する作品数を切り替えます"><span>表示数</span><input type="range" id="dens" min="0" max="5" step="1" value="1"><b id="densv"></b></label>
+    <button class="chip" id="expbtn" title="同じ年に重なった作品を「＋N件」にまとめるか、すべて並べるかを切り替えます">すべて展開</button>
   </div>
   </div>
   <div class="search">
@@ -305,7 +317,7 @@ const DENS = [30, 50, 100, 200, 300, Infinity];
 
 // ---------- state ----------
 const MIN = 1915, MAX = 2030;
-const st = { mode:"works", types:new Set(["film","game","anime"]), ppy:10, left:MIN, sel:null, selKind:null, page:null, dens:1 };
+const st = { mode:"works", types:new Set(["film","game","anime"]), ppy:10, left:MIN, sel:null, selKind:null, page:null, dens:1, expand:false };
 const tl = document.getElementById("tl"), layer = document.getElementById("layer");
 const W_ = () => tl.clientWidth, H_ = () => tl.clientHeight;
 const x2y = x => st.left + x / st.ppy, y2x = y => (y - st.left) * st.ppy;
@@ -370,8 +382,9 @@ function render(){
   const nW = DENS[st.dens], nA = nW === Infinity ? Infinity : Math.max(10, Math.round(nW * ARTISTS.length / W.length));
   const laneH = 42 * sc, BOTTOM = 110;
   // 画面に収まる段数まで。あふれた分は「＋N」バッジにまとめる
-  const maxUp = Math.max(1, Math.floor((h * 0.5 - 60) / laneH));
-  const maxDn = Math.max(1, Math.floor((h * 0.5 - BOTTOM) / laneH));
+  // 「すべて展開」のときは段数を制限せず、縦スクロールで見せる
+  const maxUp = st.expand ? 1e9 : Math.max(1, Math.floor((h * 0.5 - 60) / laneH));
+  const maxDn = st.expand ? 1e9 : Math.max(1, Math.floor((h * 0.5 - BOTTOM) / laneH));
   const rel = related();
   // 上段：映画・アニメ ／ 下段：ゲーム
   const sideOf = it => it.kind === "work" ? (it.o.type === "game" ? 1 : -1)
@@ -427,8 +440,8 @@ function render(){
   });
   const upN = lanes["-1"].length, dnN = lanes["1"].length;
   // 軸の位置と全体の高さ
-  const axisY = Math.round(h * 0.5);
-  const fullH = h;
+  const axisY = st.expand ? Math.max(Math.round(h * 0.5), Math.round(70 + 44*sc + upN * laneH)) : Math.round(h * 0.5);
+  const fullH = st.expand ? Math.max(h, axisY + 30*sc + dnN * laneH + BOTTOM) : h;
   layer.style.height = fullH + "px";
   tl.classList.toggle("tall", fullH > h);
 
@@ -548,6 +561,14 @@ function setDens(v){
   draw();
 }
 densEl.addEventListener("input", e => setDens(e.target.value));
+const expBtn = document.getElementById("expbtn");
+expBtn.onclick = () => {
+  st.expand = !st.expand; expBtn.classList.toggle("on", st.expand);
+  expBtn.textContent = st.expand ? "まとめて表示" : "すべて展開";
+  if (!st.expand) tl.scrollTop = 0; draw();
+  // 展開したら軸のあたりが見えるようにスクロール
+  if (st.expand) requestAnimationFrame(() => requestAnimationFrame(() => { const ax = layer.querySelector(".axis"); if (ax) tl.scrollTop = Math.max(0, ax.offsetTop - tl.clientHeight * 0.6); }));
+};
 setDens(densEl.value);
 function setMode(m){
   document.querySelectorAll("#mode button").forEach(x => x.classList.toggle("on", x.dataset.m === m));
