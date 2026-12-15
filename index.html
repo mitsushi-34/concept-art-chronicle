@@ -43,6 +43,9 @@
   #tl{position:absolute;top:var(--hdr);left:0;right:0;bottom:0;overflow:hidden;cursor:grab;user-select:none}
   #tl.drag{cursor:grabbing}
   #layer{position:absolute;inset:0}
+  #bg{position:absolute;inset:0;pointer-events:none}
+  #bg .event{pointer-events:auto}
+  #layer > .item,#layer > .dot,#layer > .stem,#layer > .span{left:0;top:0;contain:layout style}
   .era{position:absolute;top:0;bottom:0;border-left:1px dashed #262c36}
   .era span{position:absolute;top:12px;left:10px;font-size:12px;color:#6d7686;white-space:nowrap;letter-spacing:.05em}
   .era:nth-child(odd){background:rgba(255,255,255,.012)}
@@ -331,7 +334,10 @@ const DENS = [30, 50, 100, 200, 300, Infinity];
 const MIN = 1915, MAX = 2030;
 const st = { mode:"works", types:new Set(["film","game","anime"]), ppy:10, left:MIN, sel:null, selKind:null, page:null, dens:1, expand:false };
 const tl = document.getElementById("tl"), layer = document.getElementById("layer");
-const W_ = () => tl.clientWidth, H_ = () => tl.clientHeight;
+// 画面サイズは変わったときだけ読み直す（毎フレーム読むと再レイアウトが走って重くなる）
+let tlW = tl.clientWidth, tlH = tl.clientHeight, tlScroll = 0;
+new ResizeObserver(() => { tlW = tl.clientWidth; tlH = tl.clientHeight; draw(); }).observe(tl);
+const W_ = () => tlW, H_ = () => tlH;
 const x2y = x => st.left + x / st.ppy, y2x = y => (y - st.left) * st.ppy;
 // 右端の作品名・アーティスト名が見切れないよう、2030年の右に余白(px)を取る
 const PAD_ = () => Math.min(300, Math.round(W_() * 0.25));
@@ -384,6 +390,25 @@ const yearsOf = a => a.born ? `${a.born}${a.died ? "–"+a.died : "–"}` : "";
 let raf = 0;
 function draw(){ cancelAnimationFrame(raf); raf = requestAnimationFrame(render); }
 const MORE = {};
+// 作品ブロックなどは要素を使い回し、位置だけ更新する（毎フレーム作り直すと重いため）
+const bgEl = document.createElement("div"); bgEl.id = "bg"; layer.appendChild(bgEl);
+const POOL = (() => {
+  const m = new Map(); let used = new Set();
+  return {
+    begin(){ used = new Set(); },
+    put(key, cls, html, x, y, extra = ""){
+      let e = m.get(key);
+      if (!e){ e = document.createElement("div"); e._h = null; e._c = null; e._x = ""; m.set(key, e); }
+      if (!e.isConnected) layer.appendChild(e);
+      if (e._c !== cls){ e.className = cls; e._c = cls; }
+      if (e._h !== html){ e.innerHTML = html; e._h = html; }
+      const st2 = `transform:translate(${Math.round(x)}px,${Math.round(y)}px);${extra}`;
+      if (e._x !== st2){ e.style.cssText = st2; e._x = st2; }
+      used.add(key); return e;
+    },
+    end(){ for (const [k, e] of m) if (!used.has(k) && e.isConnected) e.remove(); }
+  };
+})();
 function render(){
   const w = W_(), h = H_(), ppy = st.ppy, out = [];
   const wx = y => (y - MIN) * ppy, off = (st.left - MIN) * ppy, vis = (a, b) => b - off > -40 && a - off < w + 40;
@@ -427,15 +452,16 @@ function render(){
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(it);
   }
-  const free = (L, i, a, b) => !L[i] || L[i].every(([x, y]) => b + 8*sc < x || a > y + 8*sc);
+  // 段ごとに右端だけ覚えておく（かたまりは左から順に置くので、これで重なり判定できる）
+  const free = (L, i, a) => !(i < L.length) || a > L[i] + 8*sc;
   [...groups.values()].sort((g, h) => g[0].x - h[0].x).forEach(g => {
     g.sort((a, b) => a.wd - b.wd);
     const side = g[0].side, L = lanes[side], max = side < 0 ? maxUp : maxDn;
     const iv = g.map(it => { const a = it.x - 15 * sc; return [a, Math.max(a + it.wd, it.kind === "artist" ? it.x2 + 6 : 0)]; });
     // かたまり全員が連続した段に入れる、いちばん軸に近い位置を探す
     let i = 0;
-    while (!iv.every(([a, b], k) => free(L, i + k, a, b))) i++;
-    const put = (lane, ivk) => { while (L.length <= lane) L.push([]); L[lane].push(ivk); };
+    while (!iv.every(([a], k) => free(L, i + k, a))) i++;
+    const put = (lane, ivk) => { while (L.length <= lane) L.push(-1e15); L[lane] = Math.max(L[lane], ivk[1]); };
     let k = 0;
     for (; k < g.length; k++){
       const lane = i + k;
@@ -447,7 +473,7 @@ function render(){
       const rest = g.slice(k), key = g[0].side + ":" + (g[0].kind === "work" ? g[0].o.year : g[0].o.from);
       const bx = g[0].x - 15 * sc, bw = (30 + textW("+" + rest.length + " 件")) * sc;
       let bl = -1;
-      for (let j = Math.min(i + k, max - 1); j >= 0; j--) if (free(L, j, bx, bx + bw)) { bl = j; break; }
+      for (let j = Math.min(i + k, max - 1); j >= 0; j--) if (free(L, j, bx)) { bl = j; break; }
       if (bl < 0) rest.forEach(it => dots.push(it));
       else { put(bl, [bx, bx + bw]); MORE[key] = g; placed.push({ more: rest.length, key, it: g[0], i: bl, startX: bx, end: bx + bw }); }
     }
@@ -492,23 +518,32 @@ function render(){
     }
   }
   // 表示しきれないものは軸上の点だけ
-  for (const it of dots) if (vis(it.x, it.x)) out.push(`<div class="dot" style="left:${it.x - off}px;top:${axisY+1}px;background:${it.kind==="work"?`var(--${it.o.type})`:"var(--artist)"};opacity:.6"></div>`);
+  POOL.begin();
+  // 軸上の点は重なる位置のものを1つにまとめる（数百個になると重いため）
+  const dotSeen = new Set();
+  for (const it of dots) if (vis(it.x, it.x) && !dotSeen.has(Math.round(it.x / 3)) && dotSeen.add(Math.round(it.x / 3))) POOL.put("x:" + it.o.id, "dot", "", it.x - off, axisY + 1, `background:${it.kind==="work"?`var(--${it.o.type})`:"var(--artist)"};opacity:.6`);
+  // 縦方向も、画面に見えている範囲だけ描く（すべて展開のとき）
+  const vT = tlScroll - 200, vB = tlScroll + h + 200;
   for (const { it, i, startX: sx, more, key, end } of placed){
     if (!vis(sx, end)) continue;
     const startX = sx - off, X = it.x - off, X2 = (it.x2 ?? it.x) - off;
     const top = it.side < 0 ? axisY - 44*sc - i*laneH : axisY + 30*sc + i*laneH;
-    if (more){ out.push(`<div class="item more" data-k="more" data-key="${key}" style="left:${startX}px;top:${top}px" title="この年のほかの作品を見る">+${more} 件</div>`); continue; }
+    if (fullH > h && (Math.max(top, axisY) < vT || Math.min(top, axisY) > vB)) continue;
+    if (more){ const el = POOL.put("m:" + key, "item more", `+${more} 件`, startX, top); el.dataset.k = "more"; el.dataset.key = key; el.title = "この年のほかの作品を見る"; continue; }
     const cy = top + 17 * sc;
     const sTop = Math.min(cy, axisY), sH = Math.abs(cy - axisY);
-    out.push(`<div class="stem" style="left:${X}px;top:${sTop}px;height:${sH}px"></div>`);
-    out.push(`<div class="dot" style="left:${X}px;top:${axisY+1}px;background:${it.kind==="work"?`var(--${it.o.type})`:"var(--artist)"}"></div>`);
-    if (it.kind === "artist" && X2 > X) out.push(`<div class="span" style="left:${X}px;width:${X2-X}px;top:${cy-1}px"></div>`);
+    const id = it.o.id;
+    POOL.put("s:" + id, "stem", "", X, sTop, `height:${sH}px`);
+    POOL.put("d:" + id, "dot", "", X, axisY + 1, `background:${it.kind==="work"?`var(--${it.o.type})`:"var(--artist)"}`);
+    if (it.kind === "artist" && X2 > X) POOL.put("p:" + id, "span", "", X, cy - 1, `width:${X2-X}px`);
     const cls = (st.sel === it.o ? " sel" : "") + (rel.size && st.sel !== it.o ? (rel.has(it.o) ? " rel" : " dim") : "");
     const ico = it.kind === "work" ? workIco(it.o) : artIco(it.o);
     const sub = it.kind === "work" ? it.o.year : (it.o.from === it.o.to ? it.o.from : `${it.o.from}–${it.o.to}`);
-    out.push(`<div class="item${it.kind==="artist"?" ar":""}${cls}" data-k="${it.kind}" data-id="${it.o.id}" style="left:${startX}px;top:${top}px">${ico}<span>${esc(it.lab)}</span><small>${sub}</small></div>`);
+    const el = POOL.put("i:" + id, `item${it.kind==="artist"?" ar":""}${cls}`, `${ico}<span>${esc(it.lab)}</span><small>${sub}</small>`, startX, top);
+    if (el.dataset.id !== id){ el.dataset.k = it.kind; el.dataset.id = id; }
   }
-  layer.innerHTML = out.join("");
+  bgEl.innerHTML = out.join("");
+  POOL.end();
 }
 
 // 選択中の作品／アーティストに関連する要素
@@ -520,6 +555,7 @@ function related(){
 }
 
 // ---------- interactions ----------
+tl.addEventListener("scroll", () => { tlScroll = tl.scrollTop; if (tl.classList.contains("tall")) draw(); }, { passive: true });
 tl.addEventListener("wheel", e => { e.preventDefault(); const r = tl.getBoundingClientRect(); zoomAt(e.clientX - r.left, Math.exp(-Math.max(-150, Math.min(150, e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY)) * 0.0022)); hideHint(); }, { passive:false });
 let drag = null;
 const pts = new Map(); let pinch = null;
