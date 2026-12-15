@@ -1,0 +1,6 @@
+// Cloudflare Workers で静的サイトとして公開する設定（ビルド不要）
+{
+  "name": "concept-art-chronicle",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "." }
+}
